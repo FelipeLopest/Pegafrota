@@ -20,7 +20,7 @@ testar('dashboard tem resumo compacto das áreas essenciais', () => {
     'Frota ativa',
     'Disponíveis',
     'Viagens agora',
-    'Dentro do pátio',
+    'Sem viagem em andamento',
     'Atenções',
     'Custo no período',
   ])

@@ -34,13 +34,12 @@ export function telaViagens({ outlet: conteudoTela, setTitle: definirTitulo }) {
     conteudoTela,
     PERMISSAO.TRIPS_READ,
     async () => {
-      const [viagens, veiculos, motoristas, locais, emAndamento, fluxo] = await Promise.all([
+      const [viagens, veiculos, motoristas, locais, emAndamento] = await Promise.all([
         dados.trips.page(),
         dados.vehicles.list(),
         dados.drivers.list(),
         dados.locations.eligible().catch(() => null),
         dados.trips.list({ status: 'eq.in_progress' }),
-        dados.company.workflow().catch(() => null),
       ]);
       return {
         trips: viagens,
@@ -48,13 +47,12 @@ export function telaViagens({ outlet: conteudoTela, setTitle: definirTitulo }) {
         drivers: motoristas,
         locais,
         emAndamento,
-        fluxo,
       };
     },
-    ({ trips: viagens, vehicles: veiculos, drivers: motoristas, locais, emAndamento, fluxo }) => {
+    ({ trips: viagens, vehicles: veiculos, drivers: motoristas, locais, emAndamento }) => {
       const indiceVeiculo = indice(veiculos),
         indiceDestino = indice(motoristas);
-      let patios = locais;
+      const patios = locais;
       const abrirPlanejamento = (vehicleId = '', trip = null) =>
         abrirFormularioViagem({
           vehicles: veiculosAtivos(veiculos),
@@ -64,7 +62,6 @@ export function telaViagens({ outlet: conteudoTela, setTitle: definirTitulo }) {
           locations: patios || [],
           history: viagens,
           ongoingTrips: emAndamento,
-          yardEnabled: fluxo?.yardControlEnabled ?? null,
           onVehicleAdded: (veiculo) => {
             veiculos.push(veiculo);
             indiceVeiculo.set(veiculo.id, veiculo);
@@ -81,9 +78,6 @@ export function telaViagens({ outlet: conteudoTela, setTitle: definirTitulo }) {
           trip,
           action,
           vehicle: indiceVeiculo.get(trip.vehicle_id),
-          locations: patios,
-          yardEnabled: fluxo?.yardControlEnabled ?? null,
-          onLocationsChanged: (atualizados) => (patios = atualizados),
           onDone: recarregar,
         });
       const cabecalho = cabecalhoPagina({
@@ -290,7 +284,6 @@ export function telaViagens({ outlet: conteudoTela, setTitle: definirTitulo }) {
       );
       return criarElemento('div', {}, [
         cabecalho,
-        !fluxo ? criarElemento('p', { class: 'field-hint', text: 'Não foi possível carregar a configuração de garagem. As passagens continuam opcionais. Confira a atualização do Supabase em Empresa.' }) : null,
         estatisticas, explorador,
       ]);
     },

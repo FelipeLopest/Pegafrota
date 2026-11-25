@@ -1751,3 +1751,24 @@ tbody td:last-child .btn + .btn {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Mantém os números dos indicadores do pátio na mesma altura. */
+.patio-indicadores .detail-label {
+  min-height: 2.8em;
+}
+.patio-consulta table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.patio-consulta th:nth-child(1) { width: 16%; }
+.patio-consulta th:nth-child(2) { width: 28%; }
+.patio-consulta th:nth-child(3),
+.patio-consulta th:nth-child(4) { width: 18%; }
+.patio-consulta th:nth-child(5) { width: 20%; }
+.patio-consulta td,
+.patio-consulta table td:last-child,
+.patio-consulta status-pill {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

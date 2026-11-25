@@ -16,7 +16,6 @@ import { contexto } from '../acesso/sessao-e-permissoes.mjs';
 import { dados } from '../dados/dados-do-programa.mjs';
 import { abrirEditorVeiculo } from '../formularios/formulario-veiculo.mjs';
 import { abrirEditorMotorista } from '../formularios/formulario-motorista.mjs';
-import { abrirEditorLocal } from '../formularios/formulario-local.mjs';
 
 
 import { PERMISSAO } from '@peganafrota/contracts';
@@ -32,13 +31,12 @@ import {
   miniEstatistica,
 } from '../componentes/indicadores-e-relatorios.mjs';
 
-export function telaPainel({ outlet: conteudoTela, setTitle: definirTitulo, query: consulta }) {
+export function telaPainel({ outlet: conteudoTela, setTitle: definirTitulo }) {
   definirTitulo('Visão geral');
-  const modo = consulta?.get('periodo') || '30dias';
   const hoje = chaveDiaLocal(new Date().toISOString());
-  const de = modo === 'hoje' ? hoje : modo === 'mes' ? hoje.slice(0, 7) + '-01' : null;
+  const de = null;
   const chaveInicio = 'pnf.primeiro-uso.' + (contexto.data?.companyId || '');
-  const voltarAoResumo = () => navegar('/?periodo=' + modo);
+  const voltarAoResumo = () => navegar('/');
   let oculto = false;
   try {
     oculto = localStorage.getItem(chaveInicio) === '1';
@@ -51,15 +49,15 @@ export function telaPainel({ outlet: conteudoTela, setTitle: definirTitulo, quer
     } catch {
       /* opcional */
     }
-    navegar('/?periodo=' + modo);
+    navegar('/');
   };
 
   return tela(
     conteudoTela,
     PERMISSAO.DASHBOARD_READ,
     async () => {
-      const [resumo, fluxo] = await Promise.all([dados.dashboard({ de, ate: hoje }), dados.company.workflow().catch(() => null)]);
-      return { ...resumo, fluxo };
+      const [resumo, patio] = await Promise.all([dados.dashboard({ de, ate: hoje }), dados.yard()]);
+      return { ...resumo, patio, presence: patio, operations: { ...resumo.operations, movements: patio.movementsLast30Days } };
     },
     (dadosRegistro) => {
       const frota = dadosRegistro?.fleet ?? {};
@@ -89,7 +87,6 @@ export function telaPainel({ outlet: conteudoTela, setTitle: definirTitulo, quer
       const dentro = Number(presenca.inside) || 0;
       const fora = Number(presenca.outside) || 0;
       const nuncaMovidos = Number(presenca.neverMoved) || 0;
-      const totalPresenca = dentro + fora + nuncaMovidos;
       const percentualDisponivel = totalFrota ? Math.round((disponivel / totalFrota) * 100) : 0;
 
       const tomResumo = vencido ? 'danger' : totalAtencoes ? 'warning' : 'success';
@@ -109,7 +106,6 @@ export function telaPainel({ outlet: conteudoTela, setTitle: definirTitulo, quer
           .reverse()
           .join('/');
       const configuracao = dadosRegistro?.onboarding;
-      const controlarPatio = dadosRegistro.fluxo?.yardControlEnabled === true;
       const passos = configuracao
         ? [
             {
@@ -127,27 +123,11 @@ export function telaPainel({ outlet: conteudoTela, setTitle: definirTitulo, quer
               orientacao: 'Adicione quem vai dirigir. Com veículo e motorista, você já pode iniciar uma viagem.',
             },
             {
-              rotulo: 'Cadastrar pátio (opcional)',
-              garagem: true,
-              pronto: configuracao.locations > 0,
-              abrir: () => abrirEditorLocal({ onDone: voltarAoResumo }),
-              permissao: PERMISSAO.LOCATIONS_WRITE,
-              orientacao: 'Cadastre um pátio se for registrar entradas e saídas. Você já pode abrir Viagens para planejar.',
-            },
-            {
-              rotulo: 'Informar onde estão os veículos',
-              garagem: true,
-              pronto: configuracao.vehicles > 0 && configuracao.unknownPresence === 0,
-              abrir: () => navegar('/patio'),
-              permissao: PERMISSAO.MOVEMENTS_WRITE,
-              orientacao: 'Informe quais veículos já estão no pátio antes de registrar a primeira saída pela portaria.',
-            },
-            {
               rotulo: 'Registrar primeira viagem',
-              pronto: dadosRegistro.fluxo?.hasTrips === true,
+              pronto: dadosRegistro.patio?.hasTrips === true,
               abrir: () => navegar('/viagens?novo=1'),
               permissao: PERMISSAO.TRIPS_WRITE,
-              orientacao: 'Veículo e motorista cadastrados? Informe o trajeto e siga para confirmar a saída. O controle de garagem é opcional.',
+              orientacao: 'Veículo e motorista cadastrados? Informe o trajeto e siga para confirmar a saída.',
             },
             {
               rotulo: 'Lançar abastecimento',
@@ -156,7 +136,7 @@ export function telaPainel({ outlet: conteudoTela, setTitle: definirTitulo, quer
               permissao: PERMISSAO.FUELINGS_WRITE,
               orientacao: 'Quando tiver um comprovante, registre o combustível e o valor para acompanhar os gastos.',
             },
-          ].filter(({ permissao, garagem }) => contexto.can(permissao) && (!garagem || controlarPatio))
+          ].filter(({ permissao }) => contexto.can(permissao))
         : [];
       const proximoPasso = passos.find(({ pronto }) => !pronto);
       return criarElemento('div', { dataset: { screen: 'dashboard' } }, [
@@ -182,38 +162,7 @@ export function telaPainel({ outlet: conteudoTela, setTitle: definirTitulo, quer
           ],
         }),
 
-        criarElemento('div', { class: 'toolbar' }, [
-          criarElemento('span', {
-            class: 'muted',
-            text: periodo.from
-              ? dataBr(periodo.from) + ' a ' + dataBr(periodo.to) + ' · ' + periodo.timezone
-              : 'Período da empresa',
-          }),
-          ...[
-            ['hoje', 'Hoje'],
-            ['mes', 'Mês atual'],
-            ['30dias', 'Últimos 30 dias'],
-          ].map(([valor, rotulo]) =>
-            botao({
-              label: rotulo,
-              variant: modo === valor ? 'primary' : 'secondary',
-              size: 'sm',
-              onClick: () => navegar('/?periodo=' + valor),
-            }),
-          ),
-          botao({
-            label: 'Relatório do período',
-            size: 'sm',
-            permission: PERMISSAO.REPORTS_READ,
-            onClick: () =>
-              navegar(
-                '/relatorios?tipo=monthlyCosts&de=' +
-                  (periodo.from || '') +
-                  '&ate=' +
-                  (periodo.to || ''),
-              ),
-          }),
-        ]),
+        criarElemento('p', { class: 'muted', text: periodo.from ? dataBr(periodo.from) + ' a ' + dataBr(periodo.to) + ' · ' + periodo.timezone : 'Últimos 30 dias' }),
         proximoPasso
           ? oculto
             ? botao({
@@ -235,7 +184,6 @@ export function telaPainel({ outlet: conteudoTela, setTitle: definirTitulo, quer
                 ]),
                 criarElemento('details', { class: 'primeiros-passos-lista' }, [
                   criarElemento('summary', { text: 'Ver todos os passos' }),
-                  botao({ label: 'Configurar garagem (opcional)', variant: 'ghost', permission: PERMISSAO.COMPANY_READ, onClick: () => navegar('/empresa') }),
                   criarElemento(
                     'ul',
                     {},
@@ -299,9 +247,9 @@ export function telaPainel({ outlet: conteudoTela, setTitle: definirTitulo, quer
             'info',
           ),
           cartaoPulso(
-            'Dentro do pátio',
-            controlarPatio ? String(dentro) : 'Opcional',
-            controlarPatio ? (totalPresenca ? `de ${totalPresenca} monitorados` : 'sem registro') : 'Ative em Empresa se precisar',
+            'Sem viagem em andamento',
+            String(dentro),
+            'Calculado pelas viagens encerradas',
             'yard',
             'accent',
           ),
@@ -507,7 +455,7 @@ export function telaPainel({ outlet: conteudoTela, setTitle: definirTitulo, quer
             ]),
             barrasHorizontais([
               {
-                label: 'Movimentações de pátio',
+                label: 'Saídas e encerramentos',
                 value: operacoes.movements ?? 0,
                 color: 'var(--pnf-destaque)',
               },
@@ -560,9 +508,9 @@ export function telaPainel({ outlet: conteudoTela, setTitle: definirTitulo, quer
               neverMoved: nuncaMovidos,
             }),
             criarElemento('div', { class: 'presence-mini-grid' }, [
-              miniEstatistica('Dentro', dentro, 'success'),
-              miniEstatistica('Fora', fora, 'accent'),
-              miniEstatistica('Sem movimento', nuncaMovidos, 'neutral'),
+              miniEstatistica('Sem viagem', dentro, 'success'),
+              miniEstatistica('Em viagem', fora, 'accent'),
+              miniEstatistica('Sem histórico', nuncaMovidos, 'neutral'),
             ]),
           ]),
 
@@ -574,11 +522,11 @@ export function telaPainel({ outlet: conteudoTela, setTitle: definirTitulo, quer
             }),
             criarElemento('div', { class: 'action-grid action-grid-dashboard' }, [
               botao({
-                label: 'Registrar entrada ou saída',
+                label: 'Consultar pátio',
                 variant: 'primary',
                 icon: 'movements',
-                permission: PERMISSAO.MOVEMENTS_WRITE,
-                onClick: () => navegar('/patio?novo=1'),
+                permission: PERMISSAO.MOVEMENTS_READ,
+                onClick: () => navegar('/patio'),
               }),
               botao({
                 label: 'Abastecimento',

@@ -8,7 +8,7 @@ testar('verificador encontra os contratos reorganizados sem conexão ou credenci
   const resultado = JSON.parse(executar(process.execPath,
     ['ferramentas/administracao/verificar-backend.mjs', '--listar-contratos'],
     { cwd: raiz, encoding: 'utf8' }));
-  verificar.equal(resultado.migration, '20261118000100');
+  verificar.equal(resultado.migration, '20261125000100');
   for (const nome of ['save_trip', 'trip_operation', 'create_and_start_trip', 'fleet_workflow_settings', 'save_fueling'])
     verificar.ok(resultado.functions.includes(nome), nome);
   verificar.ok(resultado.signatures.includes('public.create_and_start_trip(jsonb,numeric,timestamptz,uuid,uuid)'));

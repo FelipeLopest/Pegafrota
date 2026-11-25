@@ -22,7 +22,6 @@ export function abrirFormularioViagem({
   locations: locais = [],
   history: historico = [],
   ongoingTrips: viagensEmAndamento = historico,
-  yardEnabled: controlarPatio = null,
   onVehicleAdded: aoAdicionarVeiculo,
   onDriverAdded: aoAdicionarMotorista,
   onDone: aoConcluir,
@@ -153,7 +152,7 @@ export function abrirFormularioViagem({
   const corpo = criarElemento('div', {}, [
     criarElemento('p', {
       class: 'field-hint',
-      text: 'Escolha veículo, motorista e trajeto. Siga para confirmar a saída ou salve o planejamento para depois. Pátio é opcional.',
+      text: 'Escolha veículo, motorista e trajeto. Siga para confirmar a saída ou salve o planejamento para depois.',
     }),
     campoCadastro({
       id: 'tv-v',
@@ -237,8 +236,6 @@ export function abrirFormularioViagem({
           trip: { vehicle_id: formulario.vehicleId, origin_label: formulario.originLabel, destination_label: formulario.destinationLabel },
           vehicle: veiculo,
           action: 'start',
-          locations: locais,
-          yardEnabled: controlarPatio,
           onSubmit: (operacao) => dados.trips.createAndStart(formulario, operacao),
           onCancel: montarJanela,
           onDone: aoConcluir,

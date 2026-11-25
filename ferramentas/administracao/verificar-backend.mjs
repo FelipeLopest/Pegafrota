@@ -28,9 +28,10 @@ const exatoObrigatorio = [
   'public.yard_snapshot()',
   'public.company_members()',
   'public.fleet_workflow_settings(boolean)',
+  'public.trip_yard_snapshot(uuid)',
   'public.create_and_start_trip(jsonb,numeric,timestamptz,uuid,uuid)',
 ];
-const obrigatorioMigration = '20261118000100';
+const obrigatorioMigration = '20261125000100';
 
 if (process.argv.includes('--listar-contratos')) {
   console.log(JSON.stringify({ migration: obrigatorioMigration, functions: funcaoBancoNomes, signatures: exatoObrigatorio }, null, 2));

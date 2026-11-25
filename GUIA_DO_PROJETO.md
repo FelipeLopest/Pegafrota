@@ -18,11 +18,14 @@ Esta é a estrutura real da versão reorganizada do PegaNaFrota. As telas e func
 | Validação de cadastros | `compartilhado/validacoes/` |
 | Regras finais do banco | Nova migration em `supabase/migrations/` |
 | Fluxo de viagens e disponibilidade | `formularios/formulario-viagem.mjs`, `formulario-operacao-viagem.mjs` e `regras-inicio-viagem.mjs` no programa da empresa |
-| Preferência de controle de garagem | `componentes/controle-de-garagem.mjs`, `dados/dados-empresa.mjs` e a migration `20261118000100_fluxo_simples_de_viagens.sql` |
+| Consulta automática do pátio | `telas/tela-patio.mjs`, `dados/dados-patio.mjs` e a migration `20261125000100_patio_calculado_pelas_viagens.sql` |
+| Botão Voltar e histórico de navegação | `navegacao/historico-de-navegacao.mjs`, `navegacao/trocar-tela.mjs` e `componentes/cabecalhos-e-cartoes.mjs` |
 
 O programa da empresa e o painel da administração são separados. Escolha primeiro o aplicativo; depois a pasta e o assunto.
 
-O fluxo de uso atual está em `FLUXO_DE_USO.md`. Para atualizar esta entrega, siga `ATUALIZAR_PEGANAFROTA_1_2_6.md`.
+O fluxo de uso atual está em `FLUXO_DE_USO.md`. Para atualizar esta entrega, siga `ATUALIZAR_PEGANAFROTA_1_2_7.md`.
+
+Empresa e Quilometragem não são mais abas do desktop. Seus arquivos antigos e as APIs permanecem para preservar compatibilidade e dados; as rotas antigas redirecionam para Visão geral, Veículos ou detalhes do veículo. A quilometragem operacional e o histórico recente continuam nos registros e nos detalhes do veículo. Pátio não abre formulários de entrada/saída.
 
 ## Pastas da raiz
 

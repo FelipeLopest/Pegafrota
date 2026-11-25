@@ -1,5 +1,7 @@
 import { icone } from './icones.mjs';
 import { el as criarElemento } from './criar-elemento.mjs';
+import { botao } from './botoes.mjs';
+import { caminhoAtual, voltar } from '../navegacao/trocar-tela.mjs';
 
 export const METADADOS_PAGINAS = {
   'Visão geral': ['dashboard', 'PAINEL'],
@@ -32,6 +34,13 @@ export function cabecalhoPagina({
   const metadados = METADADOS_PAGINAS[titulo] || ['info', sobreTitulo || 'PEGANAFROTA'];
   const resolvidoIcon = nomeIcone || metadados[0];
   const categoriaResolvida = sobreTitulo || metadados[1];
+  const caminho = caminhoAtual().split('?')[0];
+  const listaAnterior = caminho.startsWith('/veiculos/') ? '/veiculos'
+    : caminho.startsWith('/motoristas/') ? '/motoristas' : '/';
+  const acoesPagina = caminho !== '/' ? [
+    botao({ label: 'Voltar', icon: 'left', variant: 'ghost', onClick: () => voltar(listaAnterior) }),
+    ...acoes,
+  ] : acoes;
   return criarElemento('div', { class: 'page-head' }, [
     criarElemento('div', { class: 'page-head-main' }, [
       criarElemento('div', { class: 'page-head-mark', 'aria-hidden': 'true' }, [
@@ -45,7 +54,7 @@ export function cabecalhoPagina({
         subtitulo ? criarElemento('p', { class: 'page-subtitle', text: subtitulo }) : null,
       ]),
     ]),
-    acoes.length ? criarElemento('div', { class: 'page-actions' }, acoes.filter(Boolean)) : null,
+    acoesPagina.length ? criarElemento('div', { class: 'page-actions' }, acoesPagina.filter(Boolean)) : null,
   ]);
 }
 

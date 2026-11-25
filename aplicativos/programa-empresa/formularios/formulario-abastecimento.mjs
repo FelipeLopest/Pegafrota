@@ -43,7 +43,6 @@ export function abrirFormularioAbastecimento({
   let ocupado = false;
   let consultaSugestao = 0;
   let edicaoProduto = 0;
-  let edicaoPosto = 0;
   const substituir = Boolean(original?.id);
   const entradas = {};
   const referencia = criarElemento('p', {
@@ -88,14 +87,6 @@ export function abrirFormularioAbastecimento({
       ),
     ],
   );
-  const posto = criarElemento('input', {
-    class: 'input',
-    list: 'postos-recentes',
-    onInput: (evento) => {
-      edicaoPosto++;
-      formulario.stationName = evento.target.value;
-    },
-  });
   const motorista = criarElemento(
     'select',
     {
@@ -184,7 +175,6 @@ export function abrirFormularioAbastecimento({
           : item?.fuel_type || '');
     produto.value = formulario.fuelType;
     formulario.stationName = anterior?.station_name || '';
-    posto.value = formulario.stationName;
     viagem.replaceChildren(
       criarElemento('option', { value: '', text: 'Sem vínculo com viagem' }),
       ...viagens
@@ -201,7 +191,6 @@ export function abrirFormularioAbastecimento({
     const consultaAtual = ++consultaSugestao;
     if (!id || substituir) return;
     const produtoAntes = edicaoProduto;
-    const postoAntes = edicaoPosto;
     void dados.fuelings
       .recent({ vehicle_id: `eq.${id}` }, 1)
       .then(([recente]) => {
@@ -209,10 +198,6 @@ export function abrirFormularioAbastecimento({
         if (produtoAntes === edicaoProduto && recente.fuel_type) {
           formulario.fuelType = recente.fuel_type;
           produto.value = formulario.fuelType;
-        }
-        if (postoAntes === edicaoPosto && recente.station_name) {
-          formulario.stationName = recente.station_name;
-          posto.value = formulario.stationName;
         }
         atualizarAvisos();
       })
@@ -276,18 +261,6 @@ export function abrirFormularioAbastecimento({
       }),
       'Completou o tanque?',
     ]),
-    criarElemento('p', {
-      class: 'field-hint',
-      text: 'Marque somente se o tanque ficou cheio. O consumo é calculado entre dois tanques cheios, incluindo os parciais intermediários.',
-    }),
-    campo({ id: 'fv8-s', label: 'Posto', control: posto }),
-    criarElemento(
-      'datalist',
-      { id: 'postos-recentes' },
-      [...new Set(historico.map((item) => item.station_name).filter(Boolean))]
-        .slice(0, 30)
-        .map((nome) => criarElemento('option', { value: nome })),
-    ),
     criarElemento('details', {}, [
       criarElemento('summary', { text: 'Motorista e viagem (opcionais)' }),
       campo({ id: 'fv8-motorista', label: 'Motorista', control: motorista }),
@@ -371,7 +344,6 @@ export function abrirFormularioAbastecimento({
     });
     for (const [chave, no] of Object.entries(entradas)) no.value = formulario[chave];
     produto.value = formulario.fuelType;
-    posto.value = formulario.stationName;
     motorista.value = formulario.driverId;
     if (formulario.tripId && ![...viagem.options].some((item) => item.value === formulario.tripId))
       viagem.append(

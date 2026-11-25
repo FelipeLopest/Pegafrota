@@ -1,3 +1,4 @@
+import { redirecionar } from './trocar-tela.mjs';
 import { rota } from '../componentes/componentes-do-programa.mjs';
 
 import { tema } from '../acesso/sessao-e-permissoes.mjs';
@@ -14,9 +15,7 @@ import {
   telaManutencao,
   telaLocais,
   telaMovimentacoes,
-  screenOdometer as telaLivroOdometro,
   screenReports as telaListaRelatorios,
-  telaEmpresa,
   telaUsuarios,
   telaPerfil,
 } from '../telas/exportar-telas.mjs';
@@ -34,12 +33,12 @@ export function registrarRotas() {
   rota('/viagens', telaViagens);
   rota('/abastecimentos', telaAbastecimentos);
   rota('/manutencoes', telaManutencao);
-  rota('/odometro', telaLivroOdometro);
-  rota('/odometro/:id', telaLivroOdometro);
+  rota('/odometro', () => redirecionar('/veiculos'));
+  rota('/odometro/:id', ({ params }) => redirecionar('/veiculos/' + params.id));
   rota('/locais', telaLocais);
   rota('/relatorios', telaListaRelatorios);
   rota('/importar', telaImportacao);
-  rota('/empresa', telaEmpresa);
+  rota('/empresa', () => redirecionar('/'));
   rota('/usuarios', telaUsuarios);
   rota('/perfil', (contextoLocal) => telaPerfil({ ...contextoLocal, theme: tema }));
 }

@@ -114,7 +114,7 @@ export function medidorOcupacao({ inside: dentro, outside: fora, neverMoved: nun
     criarElemento('div', { class: 'occupancy-head' }, [
       criarElemento('div', {}, [
         criarElemento('strong', { text: `${percentualDentro}%` }),
-        criarElemento('span', { text: ' no pátio' }),
+        criarElemento('span', { text: ' sem viagem em andamento' }),
       ]),
       criarElemento('span', {
         class: 'muted',

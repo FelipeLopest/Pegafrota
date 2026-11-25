@@ -1,3 +1,7 @@
 import { comCache } from '../comunicacao/consultar-e-guardar-dados.mjs';
 import { rpc as executarFuncaoBanco } from '../acesso/sessao-e-permissoes.mjs';
-export const dadosPatio = () => comCache('yard', () => executarFuncaoBanco('yard_snapshot'), 5000);
+export const dadosPatio = (veiculoId = null) => comCache(
+  veiculoId ? `yard:${veiculoId}` : 'yard',
+  () => executarFuncaoBanco('trip_yard_snapshot', { p_vehicle_id: veiculoId }),
+  5000,
+);

@@ -1,4 +1,14 @@
 import { estadoErro } from '../componentes/carregamento-e-erros.mjs';
+import { criarHistoricoNavegacao } from './historico-de-navegacao.mjs';
+const historico = criarHistoricoNavegacao();
+
+export function voltar(alternativa = '/') {
+  navegar(historico.voltar(alternativa));
+}
+export function redirecionar(caminho) {
+  historico.substituir();
+  location.replace('#' + caminho);
+}
 
 export const rotas = [];
 
@@ -44,6 +54,7 @@ export async function renderizarRota() {
     navegar('/');
     return;
   }
+  historico.registrar(caminhoAtual());
 
   if (limpeza) {
     try {
@@ -92,6 +103,7 @@ export async function renderizarRota() {
 }
 
 export function iniciarRoteador({ outlet: conteudoTela, shell: estrutura }) {
+  historico.limpar();
   referenciaConteudoTela = conteudoTela;
   referenciaEstrutura = estrutura;
   addEventListener('hashchange', renderizarRota);

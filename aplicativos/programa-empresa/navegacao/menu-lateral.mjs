@@ -79,14 +79,6 @@ export const MENU = [
     roles: ['company_admin', 'fleet_manager', 'operator'],
   },
   {
-    path: '/empresa',
-    pattern: '/empresa',
-    label: 'Empresa',
-    icon: 'building',
-    permission: PERMISSAO.COMPANY_READ,
-    roles: ['company_admin'],
-  },
-  {
     path: '/usuarios',
     pattern: '/usuarios',
     label: 'Equipe',
@@ -112,15 +104,6 @@ export const MENU = [
     termos: ['histórico de movimentações', 'portaria'],
     icon: 'movements',
     permission: PERMISSAO.MOVEMENTS_READ,
-    roles: ['company_admin', 'fleet_manager'],
-  },
-  {
-    path: '/odometro',
-    pattern: '/odometro',
-    label: 'Quilometragem',
-    termos: ['odômetro', 'leitura', 'histórico de quilometragem'],
-    icon: 'gauge',
-    permission: PERMISSAO.ODOMETER_READ,
     roles: ['company_admin', 'fleet_manager'],
   },
 

@@ -89,10 +89,10 @@ testar('pátio usa snapshot server-side e linguagem operacional clara', () => {
   const interfaceVisual = ler('telas/exportar-telas.mjs');
   const dados = ler('dados/dados-do-programa.mjs');
   verificarCondicao.match(dados, /yard_snapshot/);
-  verificarCondicao.ok(interfaceVisual.includes('No pátio'));
-  verificarCondicao.ok(interfaceVisual.includes('Fora do pátio'));
-  verificarCondicao.ok(interfaceVisual.includes('Registrar entrada'));
-  verificarCondicao.ok(interfaceVisual.includes('Registrar saída'));
+  verificarCondicao.ok(interfaceVisual.includes('Sem viagem em andamento'));
+  verificarCondicao.ok(interfaceVisual.includes('Em viagem'));
+  verificarCondicao.doesNotMatch(ler('telas/tela-patio.mjs'), /abrirFormularioMovimentacao|MOVEMENTS_WRITE/);
+  verificarCondicao.ok(interfaceVisual.includes('Consulta atualizada automaticamente'));
 });
 
 testar('listas não possuem o antigo limite silencioso de 200', () => {
@@ -166,7 +166,7 @@ testar('o cliente detecta backend remoto desatualizado e força refresh do Postg
     resolverCaminho(repositorio, 'ferramentas/administracao/verificar-backend.mjs'),
     'utf8',
   );
-  verificarCondicao.match(verificar, /20261118000100/);
+  verificarCondicao.match(verificar, /20261125000100/);
   verificarCondicao.match(verificar, /yard_snapshot/);
   const migracao = lerArquivoSincrono(
     resolverCaminho(

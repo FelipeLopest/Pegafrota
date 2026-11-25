@@ -138,6 +138,7 @@ export function telaMovimentacoes({ outlet: conteudoTela, setTitle: definirTitul
       return criarElemento('div', {}, [
         cabecalhoPagina({
           title: 'Entradas e saídas',
+          subtitle: 'Histórico anterior de passagens. Consulte o Pátio para acompanhar a situação atual pelas viagens.',
           actions: [
             botao({
               label: 'Abrir pátio',

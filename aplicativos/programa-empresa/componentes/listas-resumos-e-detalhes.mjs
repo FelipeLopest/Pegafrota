@@ -172,7 +172,7 @@ export function exploradorColecao(
     emptyDescription: vazioDescricao = 'Ajuste os filtros para ampliar a busca.',
   },
 ) {
-  const armazenamentoChave = `pnf.filters.${chave}`;
+  const armazenamentoChave = `pnf.filters.${contexto.data?.companyId || 'sem-empresa'}.${contexto.userId || 'sem-usuario'}.${chave}`;
   let restaurado = {};
   try {
     restaurado = JSON.parse(sessionStorage.getItem(armazenamentoChave) || '{}');
@@ -181,7 +181,7 @@ export function exploradorColecao(
   }
   const remoto = itens.paginaRemota;
   const estado = { q: '', ...padroes, ...restaurado, ...remoto?.filtros };
-  estado.q = '';
+  estado.q = typeof estado.q === 'string' ? estado.q.slice(0, 200) : '';
 
   const conteiner = criarElemento('div', { class: 'explorer' });
   const resultadoConteiner = criarElemento('div', {});
@@ -196,7 +196,6 @@ export function exploradorColecao(
 
   const persistir = () => {
     const salvo = { ...estado };
-    delete salvo.q;
     try {
       sessionStorage.setItem(armazenamentoChave, JSON.stringify(salvo));
     } catch {
@@ -307,9 +306,11 @@ export function exploradorColecao(
     class: 'input explorer-search',
     type: 'search',
     placeholder: textoExemplo,
+    value: estado.q,
     dataset: { listSearch: 'true' },
     onInput: (evento) => {
       estado.q = evento.target.value;
+      persistir();
       clearTimeout(buscaTemporizador);
       buscaTemporizador = setTimeout(desenhar, 90);
     },

@@ -30,7 +30,7 @@ testar('telas com múltiplas dependências usam Promise.all', () => {
 });
 
 testar('Pátio não baixa o histórico inteiro só para mostrar movimentos recentes', () => {
-  verificarCondicao.match(telas, /dados\.movements\.recent\(60\)/);
+  verificarCondicao.match(telas, /dados\.yard\(\)/);
 });
 
 testar('build não empacota implementação v8 não importada', () => {

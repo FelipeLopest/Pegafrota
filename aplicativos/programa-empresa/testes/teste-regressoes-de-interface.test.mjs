@@ -58,7 +58,7 @@ testar('dashboard usa gráficos leves variados e resumo compacto', () => {
     'Frota ativa',
     'Disponíveis',
     'Viagens agora',
-    'Dentro do pátio',
+    'Sem viagem em andamento',
     'Custo no período',
     'Atenções',
   ])

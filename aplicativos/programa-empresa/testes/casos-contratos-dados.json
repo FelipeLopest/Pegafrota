@@ -950,9 +950,11 @@
     "argumentos": [],
     "chamadas": [
       {
-        "caminho": "/rest/v1/rpc/yard_snapshot",
+        "caminho": "/rest/v1/rpc/trip_yard_snapshot",
         "metodo": "POST",
-        "corpo": {},
+        "corpo": {
+          "p_vehicle_id": null
+        },
         "contagem": null
       }
     ]

@@ -100,10 +100,6 @@ export function abrirAgendamentoManutencao({
         }),
       }),
     ]),
-    criarElemento('p', {
-      class: 'field-hint',
-      text: 'Informe data, quilometragem ou intervalo. Quando os dois limites forem informados, vale o primeiro atingido.',
-    }),
     campo({
       id: 'ms-fornecedor',
       label: 'Fornecedor',

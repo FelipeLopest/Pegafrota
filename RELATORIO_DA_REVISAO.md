@@ -1,4 +1,10 @@
-# Revisão atual — versão 1.2.6
+# Revisão atual — versão 1.2.7
+
+O Pátio passou a ser calculado pelas viagens e somente para consulta. As abas Empresa e Quilometragem, o filtro de período da Visão geral, o campo Posto e os textos solicitados foram retirados. As telas internas receberam Voltar, preservando a busca da lista por empresa e usuário.
+
+Veja o [relatório da versão 1.2.7](documentacao/validacao/fluxo-viagens-1.2.7/RELATORIO.md), o [guia de uso](FLUXO_DE_USO.md) e o [guia de atualização](ATUALIZAR_PEGANAFROTA_1_2_7.md). A nova consulta exige aplicar a migration desta versão no Supabase antes de atualizar o aplicativo.
+
+# Histórico — versão 1.2.6
 
 A rotina de viagens agora permite criação e início na mesma sequência, com controle de garagem opcional por empresa. O visual completo da 1.2.5, os modelos de importação e a câmera oculta foram preservados.
 

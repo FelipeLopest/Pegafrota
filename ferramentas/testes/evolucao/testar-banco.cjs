@@ -677,6 +677,63 @@ const minuto = (deslocamento = 0) => new Date(Date.now() + deslocamento * 60000)
     await verificar.rejects(() => rpc('fleet_workflow_settings', [], usuario, 'anon'), /permission denied/);
     passou('Saída valida quilometragem, horário, acesso e isolamento no servidor');
 
+    const ativoPatio = await veiculo(3000);
+    const consultarPatio = () => rpc('trip_yard_snapshot', [ativoPatio]);
+    let capturaPatio = await consultarPatio();
+    verificar.equal(capturaPatio.vehicles[0].presence, 'unknown');
+    verificar.equal(capturaPatio.movements.length, 0);
+    await rpc('set_initial_presence', [ativoPatio, 'inside', local, 'Conferência antiga preservada', randomUUID()]);
+    verificar.equal((await consultarPatio()).vehicles[0].presence, 'unknown');
+    const planejadaPatio = await viagem(ativoPatio, novoMotorista);
+    verificar.equal((await consultarPatio()).movements.length, 0);
+    await rpc('cancel_trip', [planejadaPatio.tripId, 'Serviço não iniciado']);
+    verificar.equal((await consultarPatio()).movements.length, 0);
+    passou('Pátio pelas viagens não inventa presença a partir de cadastros, passagens antigas ou cancelamento de planejamento');
+
+    const viagemPatio = await viagem(ativoPatio, novoMotorista);
+    const comandoPatio = [viagemPatio.tripId, 'start', 3000, minuto(-6), null, null, randomUUID()];
+    await rpc('trip_operation', comandoPatio);
+    capturaPatio = await consultarPatio();
+    verificar.equal(capturaPatio.source, 'trips');
+    verificar.equal(capturaPatio.outside, 1);
+    verificar.equal(capturaPatio.vehicles[0].tripId, viagemPatio.tripId);
+    verificar.equal(capturaPatio.movements[0].movement_type, 'exit');
+    await rpc('trip_operation', comandoPatio);
+    verificar.equal((await consultarPatio()).movements.length, 1);
+    verificar.equal((await linha('select count(*)::int n from public.vehicle_movements where vehicle_id=$1', [ativoPatio])).n, 0);
+    passou('Iniciar viagem atualiza a consulta do pátio sem lançamento manual e sem duplicação no reenvio');
+
+    await verificar.rejects(() => rpc('trip_operation', [viagemPatio.tripId, 'complete', 2999, minuto(-5), null, null, randomUUID()]), /ODOMETER/);
+    verificar.equal((await consultarPatio()).outside, 1);
+    await rpc('trip_operation', [viagemPatio.tripId, 'complete', 3050, minuto(-5), null, null, randomUUID()]);
+    capturaPatio = await consultarPatio();
+    verificar.equal(capturaPatio.inside, 1);
+    verificar.equal(capturaPatio.outside, 0);
+    verificar.equal(capturaPatio.movements.length, 2);
+    verificar.equal(capturaPatio.movements[0].movement_type, 'entry');
+    verificar.ok(capturaPatio.vehicles[0].departureAt && capturaPatio.vehicles[0].returnAt);
+    passou('Encerramento válido atualiza o pátio; falha de validação mantém a viagem em andamento');
+
+    await viagem(ativoPatio, novoMotorista);
+    verificar.equal((await consultarPatio()).vehicles[0].tripId, viagemPatio.tripId);
+    const interromperPatio = await viagem(ativoPatio, novoMotorista);
+    await rpc('trip_operation', [interromperPatio.tripId, 'start', 3050, minuto(-4), null, null, randomUUID()]);
+    await rpc('trip_operation', [interromperPatio.tripId, 'interrupt', 3060, minuto(-3), null, 'Serviço interrompido no percurso', randomUUID()]);
+    capturaPatio = await consultarPatio();
+    verificar.equal(capturaPatio.inside, 1);
+    verificar.equal(capturaPatio.movements.length, 4);
+    verificar.equal(capturaPatio.movements[0].trip_status, 'cancelled');
+    verificar.equal((await linha('select count(*)::int n from public.vehicle_movements where vehicle_id=$1', [ativoPatio])).n, 0);
+    passou('Planejamento futuro não substitui a última viagem real e interrupção encerra a situação em viagem');
+
+    await verificar.rejects(() => rpc('trip_yard_snapshot', [ativoPatio], outroUsuario), /VEHICLE_NOT_FOUND/);
+    await verificar.rejects(() => rpc('trip_yard_snapshot', [], usuario, 'anon'), /permission denied/);
+    const capturaOutra = await rpc('trip_yard_snapshot', [], outroUsuario);
+    verificar.ok(!capturaOutra.vehicles.some((item) => item.id === ativoPatio));
+    verificar.ok(!capturaOutra.movements.some((item) => item.vehicle_id === ativoPatio));
+    verificar.equal((await rpc('trip_yard_snapshot', [ativoPatio], operador)).inside, 1);
+    passou('Consulta automática do pátio mantém autorização e isolamento por empresa');
+
     process.stdout.write(
       `${aprovados} cenários operacionais aprovados com ${migracoes.length} migrations em PostgreSQL descartável.\n`,
     );

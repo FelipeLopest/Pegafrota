@@ -71,7 +71,7 @@ export function telaDetalheVeiculo({
       // ficava sem resposta na tela do próprio veículo.
       const [locais, presenca] = await Promise.all([
         dados.locations.list().catch(() => []),
-        dados.movements.presence(veiculoItem.id).catch(() => null),
+        dados.yard(veiculoItem.id).then((captura) => captura.vehicles?.find((item) => item.id === veiculoItem.id) || null).catch(() => null),
       ]);
       return {
         v: veiculoItem,
@@ -103,24 +103,8 @@ export function telaDetalheVeiculo({
     }) => {
       const nomeLocal = new Map((locais || []).map((linhaItem) => [linhaItem.id, linhaItem.name]));
 
-      /**
-       * Situação atual no pátio.
-       *
-       * A última movimentação diz se o veículo entrou ou saiu, e de onde. Quando
-       * não há histórico, a próxima movimentação será uma Entrada — o servidor
-       * calcula por alternância, e antecipar isso evita que o operador escolha
-       * errado.
-       */
-      const ultimaMov = (movimentacoes || [])[0];
-      const estadoPresenca =
-        presenca?.presence ||
-        (ultimaMov ? (ultimaMov.movement_type === 'entry' ? 'inside' : 'outside') : 'unknown');
+      const estadoPresenca = presenca?.presence || 'unknown';
       const dentro = estadoPresenca === 'inside';
-      const localAtual =
-        presenca?.locationId || ultimaMov
-          ? nomeLocal.get(presenca?.locationId || ultimaMov?.location_id) ||
-            'Local não identificado'
-          : null;
       const acoes = [
         ...(!veiculoItem.archived_at
           ? [
@@ -131,10 +115,10 @@ export function telaDetalheVeiculo({
                 onClick: () => navegar('/abastecimentos?novo=1&veiculo=' + veiculoItem.id),
               }),
               botao({
-                label: 'Saída / retorno',
+                label: 'Consultar pátio',
                 icon: 'yard',
-                permission: PERMISSAO.MOVEMENTS_WRITE,
-                onClick: () => navegar('/patio?novo=1&veiculo=' + veiculoItem.id),
+                permission: PERMISSAO.MOVEMENTS_READ,
+                onClick: () => navegar('/patio'),
               }),
               botao({
                 label: 'Planejar viagem',
@@ -239,7 +223,7 @@ export function telaDetalheVeiculo({
         }),
 
         cartao({
-          title: 'Onde está agora',
+          title: 'Situação pelas viagens',
           children: [
             criarElemento('div', { class: 'detail-grid' }, [
               criarElemento('div', {}, [
@@ -248,21 +232,22 @@ export function telaDetalheVeiculo({
                   status: estadoPresenca !== 'unknown' ? (dentro ? 'entry' : 'exit') : 'neutral',
                   label:
                     estadoPresenca === 'unknown'
-                      ? 'Presença não conferida'
+                      ? 'Sem histórico de viagem'
                       : dentro
-                        ? 'No pátio'
-                        : 'Fora',
+                        ? 'Sem viagem em andamento'
+                        : 'Em viagem',
                 }),
               ]),
-              detalhe('Local', localAtual || 'Nenhuma movimentação registrada'),
-              detalhe('Desde', formatar.dateTime(presenca?.occurredAt || ultimaMov?.occurred_at)),
-              detalhe('Próxima movimentação', dentro ? 'Saída' : 'Entrada'),
+              detalhe('Origem', presenca?.originLabel || '—'),
+              detalhe('Destino', presenca?.destinationLabel || '—'),
+              detalhe('Última saída', formatar.dateTime(presenca?.departureAt)),
+              detalhe('Encerramento', formatar.dateTime(presenca?.returnAt)),
             ]),
             (movimentacoes || []).length
               ? criarElemento('div', {}, [
                   criarElemento('p', {
                     class: 'field-label',
-                    text: 'Últimas movimentações',
+                    text: 'Passagens anteriores (histórico)',
                   }),
                   tabela(
                     ['Quando', 'Tipo', 'Local', 'Origem'],
@@ -325,12 +310,6 @@ export function telaDetalheVeiculo({
                   description:
                     'As leituras aparecem quando viagens, abastecimentos ou ajustes de odômetro são registrados.',
                 }),
-            botao({
-              label: 'Abrir livro completo',
-              variant: 'ghost',
-              permission: PERMISSAO.ODOMETER_READ,
-              onClick: () => navegar(`/odometro/${veiculoItem.id}`),
-            }),
           ],
         }),
         montarLinhaDoTempoVeiculo(veiculoItem.id),
