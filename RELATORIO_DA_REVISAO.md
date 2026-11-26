@@ -2,7 +2,7 @@
 
 Quadro ao vivo no mesmo Wi-Fi, via JPEG autenticado no firmware e ponte limitada no Electron, sem consumir reconhecimento CircuitDigest. A linha sobreposta só aparece quando a revisão da câmera corresponde ao aplicativo. As imagens próximas da linha são retidas e só são enviadas para reconhecimento ao confirmar o sentido.
 
-Veja [ativação e limites](ATIVAR_CAMERAS.md), [atualização e diagnóstico Windows](ATUALIZAR_PEGANAFROTA_1_3_1.md) e [validação desta rodada](documentacao/validacao/cameras-1.3.1/RELATORIO.md). Compilação/homologação física continuam pendentes: o compilador local voltou a falhar com Illegal System DLL Relocation. Não foi diagnosticado bloqueio do Defender como causa.
+Veja [ativação e limites](ATIVAR_CAMERAS.md), [atualização e diagnóstico Windows](ATUALIZAR_PEGANAFROTA_1_3_1.md) e [validação desta rodada](documentacao/validacao/cameras-1.3.1/RELATORIO.md). A compilação AI Thinker ESP32-CAM foi aprovada no PowerShell normal após corrigir a constante HTTP; foi conferida a imagem completa de 4 MB para endereço 0x0. Compilação S3, testes C++ do rastreador e homologação física continuam pendentes. O erro DLL observado na sessão do agente não foi diagnosticado como bloqueio do Defender.
 
 # Histórico — versão 1.3.0
 

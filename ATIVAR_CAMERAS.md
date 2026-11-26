@@ -38,7 +38,8 @@ npx.cmd --yes supabase@2.113.0 login
 npx.cmd --yes supabase@2.113.0 link --project-ref jnznizrtbivrvqkskcep
 npx.cmd --yes supabase@2.113.0 db push --dry-run --linked
 npx.cmd --yes supabase@2.113.0 db push --linked
-npm.cmd run deploy:cameras
+npx.cmd --yes supabase@2.113.0 functions deploy camera-intake --project-ref jnznizrtbivrvqkskcep --use-api --no-verify-jwt
+npx.cmd --yes supabase@2.113.0 functions deploy camera-maintenance --project-ref jnznizrtbivrvqkskcep --use-api
 ```
 
 A nova migration é `supabase/migrations/20261126000100_cameras_linha_virtual_e_nuvem.sql`. Não reaplique migrations antigas pelo SQL Editor e não use `db reset` na produção. O dry-run mostra também atualizações anteriores que ainda estiverem pendentes.
@@ -57,9 +58,15 @@ O segredo do CircuitDigest pertence à sua conta do provedor; a chave `pnfc_...`
 
 ## Depois: atualizar o aplicativo Windows
 
-Gere o instalador da versão 1.3.1 no workflow **Gerar instalador Windows**, escolhendo a branch que contém esta versão. Instale o novo `.exe`. O projeto-fonte em ZIP não atualiza automaticamente um programa já instalado.
+Para o teste na sala, não é necessário gerar instalador. Na raiz do projeto atualizado, rode `npm.cmd ci` e depois `npm.cmd run desktop`, com o aplicativo antigo fechado. Isso abre a versão atual pelo código. Siga TESTE_NA_SALA_ESP32.md para os comandos completos. O atalho de uma versão antiga instalada não é atualizado por esses comandos.
 
 Entre no programa com administrador da empresa ou gerente com acesso às câmeras. A aba **Câmeras** volta ao menu. Cadastre os veículos com placas corretas e um local de instalação em **Locais e pátios**.
+
+## Firmware já compilado para AI Thinker/MB
+
+O pacote `Firmware_PegaNaFrota_ESP32_CAM_MB_1.3.1.zip` contém a imagem completa para ESP32 clássico com flash de 4 MB, compilada e conferida nesta máquina. Use `firmware-completo.bin` no endereço **0x0**. A gravação completa apaga configurações e capturas locais; será necessário parear novamente. A compilação para S3 não foi confirmada nesta rodada.
+
+Siga [GRAVAR_ESP32_CAM_MB.md](GRAVAR_ESP32_CAM_MB.md) para a gravação pelo navegador e o teste físico. Esta aprovação é de compilação e integridade dos binários, não de homologação da placa.
 
 ## Gravar na placa do seu amigo — uma vez
 
@@ -71,7 +78,7 @@ Também é possível compilar e gravar com Arduino IDE:
 
 1. Adicione ao Gerenciador de Placas a URL oficial `https://espressif.github.io/arduino-esp32/package_esp32_index.json`.
 2. Instale **esp32 by Espressif Systems 3.3.4** e a biblioteca **ArduinoJson 7.4.2**.
-3. Abra `dispositivos/esp32-s3/peganafrota-camera/peganafrota-camera.ino`. O nome da pasta é histórico; o mesmo código agora suporta o ESP32 clássico. Mantenha `perfis_camera.h` e `linha_virtual.h` junto do `.ino`.
+3. Abra `dispositivos/esp32-s3/peganafrota-camera/peganafrota-camera.ino`. O nome da pasta é histórico; o mesmo código agora suporta o ESP32 clássico. Mantenha `perfis_camera.h`, `linha_virtual.h` e `visualizacao_local.h` junto do `.ino`.
 4. Para AI Thinker/MB, selecione **AI Thinker ESP32-CAM**, partição **Huge APP (3 MB, sem OTA)** e a porta USB correta. Esse perfil usa a PSRAM da placa; não selecione ESP32-S3 para a placa clássica.
 5. Grave. Algumas bases MB exigem usar os botões de boot/reset durante a gravação: siga a identificação e orientação da sua base. Depois reinicie em modo normal e abra o Monitor Serial a **115200**, terminador **Nova linha**.
 

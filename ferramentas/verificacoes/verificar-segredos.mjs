@@ -15,6 +15,7 @@ const RAIZ = process.argv[2] || process.cwd();
 
 const PASTAS_IGNORADAS = new Set([
   'node_modules',
+  'node-compile-cache', // Cache de bytecode do Node, não arquivos-fonte de configuração.
   'compilado',
   '__pycache__',
   '.git',
@@ -26,6 +27,8 @@ const PASTAS_IGNORADAS = new Set([
   '.turbo',
 ]);
 const EXTENSOES_IGNORADAS = new Set([
+  '.bin', // Binários do firmware contêm marcadores PEM literais da biblioteca TLS.
+  '.elf',
   '.png',
   '.jpg',
   '.jpeg',

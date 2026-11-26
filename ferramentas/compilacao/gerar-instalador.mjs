@@ -1,4 +1,4 @@
-import { writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compilarAplicativo } from '../apoio/compilar-aplicativo.mjs';
@@ -34,6 +34,10 @@ writeFileSync(
 const cli = join(raiz, 'node_modules/electron-builder/out/cli/cli.js');
 if (!existsSync(cli))
   throw new Error('Instale as dependências com npm ci antes de gerar o instalador.');
+// Mantém downloads/cache dentro do projeto, inclusive em sessões com perfil restrito.
+const pastaCache = join(raiz, 'artifacts', 'cache-instalador');
+mkdirSync(pastaCache, { recursive: true });
+process.env.ELECTRON_BUILDER_CACHE ||= join(pastaCache, 'ferramentas');
 const { build, Platform, Arch } = await import('electron-builder');
 await build({
   targets: Platform.WINDOWS.createTarget('nsis', Arch.x64),
@@ -42,6 +46,7 @@ await build({
     appId: 'app.peganafrota.desktop',
     productName: 'PegaNaFrota',
     electronVersion: versaoElectron,
+    electronDownload: { cache: join(pastaCache, 'electron') },
     directories: { app: join(programa, 'dist'), output: join(raiz, 'instaladores') },
     files: ['**/*', '!**/testes/**', '!**/*.map'],
     asar: true,

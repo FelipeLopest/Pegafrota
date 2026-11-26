@@ -59,7 +59,7 @@ ok   54 - DB-AUD-017 origem fora da allowlist recebe 403
 ok   55 - DB-AUD-017 preflight de origem permitida responde 204
 
 55 passaram, 0 falharam
-✔ supabase\tests\edge\admin-users.test.mjs (265.1367ms)
+✔ supabase\tests\edge\admin-users.test.mjs (146.554ms)
 ℹ tests 1
 ℹ suites 0
 ℹ pass 1
@@ -67,7 +67,7 @@ ok   55 - DB-AUD-017 preflight de origem permitida responde 204
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 275.6206
+ℹ duration_ms 156.1981
 
 verify:secrets
 Nenhum segredo encontrado em .
