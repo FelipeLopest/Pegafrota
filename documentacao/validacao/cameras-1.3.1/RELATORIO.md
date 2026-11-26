@@ -32,3 +32,8 @@ O compilador local voltou a falhar antes de analisar o firmware, com Illegal Sys
 Não houve teste do novo instalador em Windows limpo, leitura pela API real, alteração do Supabase de produção, atualização da main/Vercel ou execução remota de Actions nesta sessão. A chave real do CircuitDigest não foi usada nem inserida em arquivos.
 
 O hardware está com o amigo do proprietário. Enquadramento, iluminação, taxa de quadros, latência, movimento, placa legível e estabilidade física precisam ser conferidos por ele. O gatilho é movimento de um objeto pela linha; não é detecção de placa dentro da ESP32. O CircuitDigest faz a leitura posteriormente e os critérios do servidor impedem confirmação automática em casos incertos. Pedestres/sombras ainda podem gerar tentativas e o sistema não garante registrar todas as passagens sem sensores/homologação.
+
+
+## Retorno do teste no PowerShell normal
+
+O usuário executou `npm.cmd run verificar:firmware` fora da sessão do agente. O compilador iniciou e identificou o uso incorreto de `HTTPD_RESP_USE_STR` em `visualizacao_local.h`. A constante correta, confirmada no cabeçalho do ESP-IDF instalado, é `HTTPD_RESP_USE_STRLEN`; a chamada foi corrigida. A compilação completa ainda precisa ser repetida e aprovada. Esse resultado mostra que o compilador conseguiu iniciar fora da sessão, sem desativar proteções do Windows. Não equivale a homologação física.

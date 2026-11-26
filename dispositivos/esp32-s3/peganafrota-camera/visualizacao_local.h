@@ -15,7 +15,7 @@ namespace VisualizacaoLocal {
   inline esp_err_t indisponivel(httpd_req_t *pedido,const char *mensagem) {
     httpd_resp_set_status(pedido,"503 Service Unavailable");
     httpd_resp_set_hdr(pedido,"Cache-Control","no-store");
-    return httpd_resp_send(pedido,mensagem,HTTPD_RESP_USE_STR);
+    return httpd_resp_send(pedido,mensagem,HTTPD_RESP_USE_STRLEN);
   }
   inline esp_err_t atender(httpd_req_t *pedido) {
     if(httpd_req_get_hdr_value_len(pedido,"Origin")) return httpd_resp_send_err(pedido,HTTPD_403_FORBIDDEN,"Native client required");

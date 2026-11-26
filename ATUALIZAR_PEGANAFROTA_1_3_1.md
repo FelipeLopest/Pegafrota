@@ -15,6 +15,8 @@ npm.cmd run verificar:firmware
 
 Esse comando compila para **AI Thinker ESP32-CAM com base MB** e não grava a placa. Usa o Arduino CLI/core/biblioteca já instalados neste computador. Em outra máquina, instale Arduino CLI, Arduino ESP32 3.3.4 e ArduinoJson 7.4.2. O registro fica em `artifacts/firmware-1.3.1-esp32cam/compilacao.txt`. Se aprovar, os binários ficam na subpasta `binarios/`.
 
+No primeiro teste do usuário, o compilador iniciou no PowerShell normal e apontou uma constante HTTP incorreta; essa constante já foi corrigida nesta pasta e nos ZIPs. Repita o comando para conferir o resultado completo.
+
 Se funcionar no PowerShell e falhar apenas na sessão do agente, isso aponta para compatibilidade/permissões do ambiente de execução do Codex; não é motivo para excluir pastas inteiras do antivírus. Se falhar também no PowerShell, precisamos analisar o erro do compilador, reparar a instalação das ferramentas ou usar a compilação Linux no GitHub. O usuário pode fornecer esse resultado para a análise continuar.
 
 Referência oficial sobre o ambiente Windows do Codex: https://learn.chatgpt.com/docs/windows/windows-sandbox. Se necessário, envie diagnósticos pelo suporte do aplicativo. A autorização de arquivos/rede do projeto não garante corrigir problemas de carregamento de DLLs.
