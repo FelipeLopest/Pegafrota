@@ -1,4 +1,10 @@
-# Revisão atual — versão 1.2.7
+# Revisão atual — versão 1.3.0
+
+Câmeras opcionais voltaram ao programa da empresa com configuração de linha/sentido, pareamento AI Thinker/MB, foto de teste, revisão e descarte. O CircuitDigest é chamado no servidor com segredo privado. O firmware inclui estimativa de cruzamento local e fila persistente, com rede em tarefa separada. Passagens físicas não alteram viagens nem quilometragem.
+
+Veja [resultados e limites](documentacao/validacao/cameras-1.3.0/RELATORIO.md), [ativação e teste da placa](ATIVAR_CAMERAS.md) e [atualização](ATUALIZAR_PEGANAFROTA_1_3_0.md). O Windows impediu executar o compilador ESP32 por erro de DLL; o workflow verifica o código C++ e compila os dois processadores no GitHub. Homologação física e configuração/publicação em produção não devem ser confundidas com os testes locais.
+
+# Histórico — versão 1.2.7
 
 O Pátio passou a ser calculado pelas viagens e somente para consulta. As abas Empresa e Quilometragem, o filtro de período da Visão geral, o campo Posto e os textos solicitados foram retirados. As telas internas receberam Voltar, preservando a busca da lista por empresa e usuário.
 

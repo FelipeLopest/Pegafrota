@@ -14,6 +14,7 @@ export function telaPatio({ outlet: conteudoTela, setTitle: definirTitulo }) {
       const veiculos = captura?.vehicles || [];
       const placas = new Map(veiculos.map((veiculo) => [veiculo.id, veiculo.plate]));
       const recentes = captura?.movements || [];
+      const passagens = captura?.cameraMovements || [];
       const presenca = exploradorColecao(veiculos, {
         key: 'yard',
         placeholder: 'Buscar placa, modelo ou trajeto',
@@ -22,7 +23,7 @@ export function telaPatio({ outlet: conteudoTela, setTitle: definirTitulo }) {
           key: 'presence', label: 'Situação', options: [['', 'Todos'], ...Object.entries(rotulosPresenca)],
           get: (veiculo) => veiculo.presence || 'unknown',
         }],
-        render: (itens) => tabela(['Veículo', 'Situação', 'Última saída', 'Encerramento', 'Trajeto'], itens.map((veiculo) =>
+        render: (itens) => tabela(['Veículo', 'Situação da viagem', 'Última saída', 'Encerramento', 'Trajeto', ...(captura.hasCameras ? ['Última passagem na câmera'] : [])], itens.map((veiculo) =>
           criarElemento('tr', {}, [
             criarElemento('td', {}, [
               criarElemento('button', { class: 'row-link mono', text: formatar.plate(veiculo.plate), onClick: () => navegar('/veiculos/' + veiculo.id) }),
@@ -35,6 +36,7 @@ export function telaPatio({ outlet: conteudoTela, setTitle: definirTitulo }) {
             criarElemento('td', { text: formatar.dateTime(veiculo.departureAt) }),
             criarElemento('td', { text: formatar.dateTime(veiculo.returnAt) }),
             criarElemento('td', { text: veiculo.tripId ? `${veiculo.originLabel} → ${veiculo.destinationLabel}` : '—' }),
+            ...(captura.hasCameras ? [criarElemento('td', { text: veiculo.cameraOccurredAt ? `${veiculo.cameraPresence === 'inside' ? 'Entrada' : 'Saída'} · ${formatar.dateTime(veiculo.cameraOccurredAt)} · ${veiculo.cameraName || ''}` : 'Sem passagem observada' })] : []),
           ]))),
         pageSize: 50,
       });
@@ -47,6 +49,16 @@ export function telaPatio({ outlet: conteudoTela, setTitle: definirTitulo }) {
           indicadorSimples('Saídas hoje', captura?.exitsToday ?? 0),
         ]),
         cartao({ title: 'Situação dos veículos', children: [criarElemento('div', { class: 'patio-consulta' }, [presenca])] }),
+        ...(captura.hasCameras ? [criarElemento('details', { class: 'collapsible-section' }, [
+          criarElemento('summary', { text: `Passagens recentes nas câmeras · ${passagens.length}` }),
+          passagens.length ? tabela(['Quando', 'Veículo', 'Sentido', 'Câmera / local', 'Conferência'], passagens.map((passagem) => criarElemento('tr', {}, [
+            criarElemento('td', { text: formatar.dateTime(passagem.occurred_at) }),
+            criarElemento('td', { class: 'mono', text: formatar.plate(passagem.plate) }),
+            criarElemento('td', { text: passagem.direction === 'entry' ? 'Entrada' : 'Saída' }),
+            criarElemento('td', { text: `${passagem.camera_name} · ${passagem.location_name || ''}` }),
+            criarElemento('td', { text: passagem.reviewed ? 'Revisada pelo operador' : 'Duas leituras concordantes' }),
+          ]))) : criarElemento('p', { class: 'muted', text: 'As passagens confirmadas aparecerão aqui. Esta observação não inicia nem encerra viagens.' }),
+        ])] : []),
         criarElemento('details', { class: 'collapsible-section' }, [
           criarElemento('summary', { text: `Saídas e encerramentos recentes · ${recentes.length}` }),
           recentes.length ? tabela(['Quando', 'Veículo', 'Registro', 'Trajeto'], recentes.map((registro) => criarElemento('tr', {}, [

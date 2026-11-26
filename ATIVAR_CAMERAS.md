@@ -1,139 +1,115 @@
-# Câmera ESP32-S3 no PegaNaFrota 1.1.0
+# Câmeras com linha virtual — versão 1.3.0
 
-> Guia de referência da integração. A partir da versão 1.2.3, a aba de câmeras e o leitor ficaram fora da edição distribuída. Use o Pátio e as Viagens para registrar a operação manualmente.
+O firmware suporta ESP32-CAM AI Thinker com base USB MB e os perfis S3-EYE/XIAO S3 Sense. A base MB sozinha não identifica todos os possíveis módulos: o código enviado anteriormente usava os pinos AI Thinker. Confirme a identificação no módulo do seu amigo antes de gravar.
 
-## O que esta versão entrega
+## O que acontece
 
-O fluxo implementado é: câmera captura JPEG por Wi-Fi → Supabase autentica o dispositivo e guarda uma imagem privada → aplicativo Windows busca o trabalho → leitor local reconhece a placa → banco confere frota, confiança, repetição e presença → movimentação ou revisão manual.
+1. A ESP32 acompanha uma região da imagem, com uma linha vertical configurável.
+2. Um objeto precisa aparecer de um lado, atravessar a faixa da linha e se estabilizar do outro lado. Oscilar sobre a linha não basta. Iluminação global, objetos simultâneos e saltos grandes reiniciam o acompanhamento.
+3. No cruzamento completo, duas fotos diferentes são enviadas ao Supabase por HTTPS. A primeira é próxima da linha; a segunda confirma a chegada ao outro lado.
+4. `camera-intake` identifica a câmera pela chave própria, guarda as imagens em área privada e chama o CircuitDigest no servidor.
+5. Duas leituras concordantes, com placa brasileira válida, veículo cadastrado, confiança suficiente, sentido definido e configuração atual registram uma passagem. Casos incertos aparecem para revisão.
+6. Na aba Pátio, a última passagem observada aparece separada da situação da viagem. A câmera não identifica motorista, destino nem quilometragem: não inicia nem encerra viagens sozinha.
 
-Não é necessário contratar uma API de OCR. O motor e os modelos acompanham o instalador gerado pelo GitHub. As capturas usam Storage, banco e Edge Functions do seu Supabase e consomem as cotas de armazenamento e transferência desse serviço.
+O aplicativo pode estar fechado durante o reconhecimento. A ESP32 e o Supabase precisam de internet. Sem câmera, todas as funções de frota/viagens continuam disponíveis; não é necessário Python ou leitor local no Windows.
 
-**Há uma configuração inicial obrigatória:** identificar a placa, gravar o firmware correto, informar o Wi-Fi, parear a câmera e calibrar o enquadramento. Não é possível escolher pinos com segurança sabendo apenas “ESP32-S3”. Depois dessa preparação, o fluxo funciona com o computador ligado, o aplicativo aberto e logado e o monitoramento ativo.
+## Primeiro: preparar o Supabase
 
-Esta integração registra o pátio; não controla relé, portão ou cancela. A operação manual continua disponível sem câmera, sem leitor instalado e sem monitoramento.
-
-## 1. Atualizar o projeto
-
-Extraia o ZIP em uma pasta nova, com uma única raiz PegaNaFrota_Reorganizado. Envie os arquivos dessa raiz ao seu repositório, preservando a estrutura. Inclua as pastas ocultas .github e os arquivos de configuração; não envie pareamentos, senhas ou .env.
-
-O painel Vercel continua separado e não é responsável pelo processamento das imagens. A nova tela **Câmeras e leituras** pertence ao aplicativo Desktop da empresa.
-
-## 2. Atualizar o backend existente
-
-Em um ambiente de teste do seu projeto Supabase, aplique **somente a nova migration**:
-
-`supabase/migrations/20261109000100_camera_capture_pipeline.sql`
-
-O arquivo usa uma transação e depende das migrations anteriores já existentes no seu sistema. Não execute novamente todas as migrations no SQL Editor sobre um banco já instalado. Depois de conferir a atualização no ambiente de teste e o backup do projeto, aplique a mesma migration na produção. Se seu histórico de migrations for gerenciado pelo CLI e estiver sincronizado, o fluxo normal de migrations do projeto também pode ser usado.
-
-Ela acrescenta configurações às câmeras, credenciais privadas, fila, políticas de acesso, armazenamento privado e funções específicas de ingestão/processamento. As 49 migrations anteriores não foram reescritas; as movimentações e o odômetro existentes não são substituídos.
-
-Depois implante as duas novas Edge Functions, na raiz do projeto vinculado ao Supabase:
+Atualize o código para 1.3.0. Na raiz do projeto, depois de entrar na sua conta Supabase:
 
 ```powershell
-npx supabase login
-npx supabase link --project-ref jnznizrtbivrvqkskcep
-npm run deploy:cameras
+npx.cmd --yes supabase@2.113.0 login
+npx.cmd --yes supabase@2.113.0 link --project-ref jnznizrtbivrvqkskcep
+npx.cmd --yes supabase@2.113.0 db push --dry-run --linked
+npx.cmd --yes supabase@2.113.0 db push --linked
+npm.cmd run deploy:cameras
 ```
 
-Se usar outro projeto para homologação, troque o project-ref e a configuração pública do aplicativo de teste. O login e a vinculação são feitos por você com sua conta administrativa; não é necessário colocar chave privilegiada no aplicativo.
+A nova migration é `supabase/migrations/20261126000100_cameras_linha_virtual_e_nuvem.sql`. Não reaplique migrations antigas pelo SQL Editor e não use `db reset` na produção. O dry-run mostra também atualizações anteriores que ainda estiverem pendentes.
 
-- `camera-intake` tem verify_jwt=false **somente porque autentica a chave de dispositivo no próprio endpoint**. Uma requisição sem chave válida é recusada. Não altere a verificação de JWT das funções administrativas existentes.
-- `camera-maintenance` tem verify_jwt=true e aceita somente a credencial do servidor. Sua chave administrativa permanece no Supabase.
-- Não é necessário ampliar ADMIN_WEB_ORIGINS para a câmera. A câmera chama o endpoint nativo; ele não é uma API aberta de navegador.
-
-## 3. Configurar a retenção de imagens
-
-O bucket `camera-captures` é privado. Uma empresa só pode ler suas próprias capturas, com usuário autorizado, e a política encerra o acesso após 24 horas. Não transforme o bucket em público.
-
-Para remover os arquivos fisicamente, configure a manutenção a cada cinco minutos. No Vault do projeto Supabase, crie:
-
-- `pnf_camera_project_url`: URL HTTPS do Supabase, sem barra no fim.
-- `pnf_camera_service_key`: chave **service_role legada do mesmo projeto**, correspondente à credencial injetada em SUPABASE_SERVICE_ROLE_KEY na Edge Function. Não use a chave anon nem coloque essa chave no Git, no firmware ou no aplicativo.
-
-Com as funções já implantadas, execute no SQL Editor:
-
-`ferramentas/administracao/agendar-limpeza-cameras.sql`
-
-O agendamento chama a manutenção pelo servidor. A rotina remove imagens vencidas e marca a remoção apenas depois do sucesso da API Storage. Também recolhe imagens de câmeras/empresas excluídas e retoma lotes restantes na execução seguinte. Confira as execuções no Cron e nos logs da função; sem agendamento ativo não há garantia de remoção física automática. Com execução normal e sem acúmulo de lotes, as imagens ficam armazenadas aproximadamente 24 horas a 24 horas e cinco minutos; metadados da fila duram aproximadamente 30 dias. Se houver acúmulo, confirme que os lotes de manutenção conseguem acompanhar o volume antes de aumentar a quantidade de câmeras. Os registros de negócio e auditoria existentes seguem suas regras próprias.
-
-Referência: https://supabase.com/docs/guides/functions/schedule-functions
-
-## 4. Gerar o instalador atualizado
-
-No GitHub: **Actions → Gerar instalador Windows → Run workflow**. A ação instala Python 3.12 para a compilação, executa os testes da câmera, gera o leitor local com seus modelos e inclui tudo no instalador **PegaNaFrota-1.1.1-Instalador.exe**.
-
-O usuário final não instala Python, npm ou modelos separadamente. O processamento não abre um servidor na rede do Windows: a comunicação entre o aplicativo e o leitor usa um canal local entre processos.
-
-Para desenvolver/compilar no seu Windows:
+Depois configure a chave privada do CircuitDigest. Rode:
 
 ```powershell
-npm ci
-python -m pip install -r servicos/leitor-placas/requirements.txt
-npm run compilar:leitor
-npm run gerar:instalador
+& .\ferramentas\administracao\configurar-circuitdigest.ps1
 ```
 
-Use Python 3.12. Se houver várias versões, PNF_PYTHON pode apontar para o executável Python usado na compilação. O gerador não cria silenciosamente um instalador sem leitor quando esse componente estiver faltando.
+Cole a chave apenas na pergunta protegida do script. Ele cria um arquivo temporário com acesso restrito ao seu usuário, envia o segredo para o projeto e remove o arquivo ao terminar. Não coloque a chave no `.env` do aplicativo, no firmware, no GitHub, na Vercel ou no JSON de pareamento.
 
-## 5. Identificar a placa e verificar o firmware
+Alternativa pelo site: Supabase → projeto → Edge Functions → Secrets. Cadastre `CIRCUITDIGEST_API_KEY` com sua chave e `CIRCUITDIGEST_MONTHLY_LIMIT` com `80`. Nunca use a chave anon como chave do CircuitDigest.
 
-Os perfis incluídos são:
+O segredo do CircuitDigest pertence à sua conta do provedor; a chave `pnfc_...` gerada pelo aplicativo pertence a uma única câmera. São credenciais diferentes.
 
-- Espressif ESP32-S3-EYE → `esp32s3-eye`.
-- Seeed XIAO ESP32S3 Sense → `xiao-esp32s3-sense`.
+## Depois: atualizar o aplicativo Windows
 
-**Uma ESP32-S3 genérica, Freenove ou outra placa não deve usar um desses perfis por suposição.** Nesses casos é necessário conferir o esquema oficial e acrescentar os pinos em `dispositivos/esp32-s3/peganafrota-camera/perfis_camera.h` antes de gravar. O firmware recusa pareamento com perfil desconhecido e exige PSRAM.
+Gere o instalador da versão 1.3.0 no workflow **Gerar instalador Windows**, escolhendo a branch que contém esta versão. Instale o novo `.exe`. O projeto-fonte em ZIP não atualiza automaticamente um programa já instalado.
 
-O código está em `dispositivos/esp32-s3/peganafrota-camera/`. Use Arduino-ESP32 3.3.4 e ArduinoJson 7.4.2. O workflow **Verificar firmware ESP32-S3** compila no Linux com suporte a PSRAM OPI e flash de 8 MB. Esse perfil de compilação corresponde às duas placas listadas; outras placas podem exigir outro tipo de PSRAM, tamanho de flash e configuração de USB.
+Entre no programa com administrador da empresa ou gerente com acesso às câmeras. A aba **Câmeras** volta ao menu. Cadastre os veículos com placas corretas e um local de instalação em **Locais e pátios**.
 
-Na máquina desta revisão, a ferramenta de compilação C++ da Espressif falhou ao iniciar com “Illegal System DLL Relocation”. Portanto, o firmware **ainda precisa concluir o workflow de compilação e ser validado na placa real**. Nenhum binário de câmera é apresentado como homologado.
+## Gravar na placa do seu amigo — uma vez
 
-## 6. Cadastrar e parear uma câmera
+Não é suficiente ligar a placa com o código antigo: ele envia fotos ao CircuitDigest, mas não informa passagens ao PegaNaFrota.
 
-1. Entre no aplicativo como administrador da empresa ou gestor com permissão para câmeras.
-2. Abra **Câmeras e leituras → Cadastrar câmera**.
-3. Escolha um local ativo e o sentido observado: entrada, saída ou ambos. Mantenha inicialmente **movimentação automática desativada**.
-4. Defina o limite de fotos (padrão 1.000 em 24 horas corridas; ajustável de 1 a 10.000). Cada passagem gera até três fotos e consome armazenamento/transferência no Supabase. O heartbeat não consome a cota. Defina o enquadramento. A área usa quatro números entre 0 e 1: esquerda, topo, direita, base. Exemplo: `0.15,0.35,0.85,0.75`. Use ponto nos decimais. Esse recorte também é enviado à câmera no heartbeat para limitar a detecção de movimento à região relevante.
-5. Clique em **Parear câmera** e selecione o modelo exato. Informe a rede Wi-Fi de 2,4 GHz e sua senha.
-6. Gere a chave/configuração. O texto exibido começa com `CONFIG ` e é uma única linha JSON. A chave só é exibida nessa operação; uma nova chave invalida a anterior.
-7. Com o firmware gravado e a placa ligada ao USB, abra o Monitor Serial a 115200, com final de linha, e envie essa linha uma vez.
-8. O firmware salva a configuração e reinicia sem imprimir as credenciais. Aguarde o estado online no aplicativo.
+Pelo GitHub Actions, use **Verificar e gerar firmware das câmeras**. Para a placa clássica com base MB, escolha o artefato **Firmware-ESP32-CAM-AI-Thinker-MB-1.3.0**. O artefato S3 é para outro processador. Só use binários de uma execução concluída com sucesso.
 
-O arquivo de pareamento contém a senha Wi-Fi e a chave da câmera. Guarde-o como credencial; não o coloque no repositório. As entradas `.gitignore` protegem o nome padrão do arquivo, mas não substituem essa conferência.
+Também é possível compilar e gravar com Arduino IDE:
 
-Sem modelo conhecido, câmera ou PSRAM funcionando, não há motivo para habilitar a automação. O pareamento não dispensa a gravação inicial do firmware nem identifica fisicamente a placa por conta própria.
+1. Adicione ao Gerenciador de Placas a URL oficial `https://espressif.github.io/arduino-esp32/package_esp32_index.json`.
+2. Instale **esp32 by Espressif Systems 3.3.4** e a biblioteca **ArduinoJson 7.4.2**.
+3. Abra `dispositivos/esp32-s3/peganafrota-camera/peganafrota-camera.ino`. O nome da pasta é histórico; o mesmo código agora suporta o ESP32 clássico. Mantenha `perfis_camera.h` e `linha_virtual.h` junto do `.ino`.
+4. Para AI Thinker/MB, selecione **AI Thinker ESP32-CAM**, partição **Huge APP (3 MB, sem OTA)** e a porta USB correta. Esse perfil usa a PSRAM da placa; não selecione ESP32-S3 para a placa clássica.
+5. Grave. Algumas bases MB exigem usar os botões de boot/reset durante a gravação: siga a identificação e orientação da sua base. Depois reinicie em modo normal e abra o Monitor Serial a **115200**, terminador **Nova linha**.
 
-## 7. Calibrar e ativar
+A gravação depende da placa/driver/cabo corretos. Não existe confirmação de hardware nesta entrega: a placa está com seu amigo e precisa passar pelo teste físico abaixo.
 
-1. Mantenha o computador ligado e entre com um usuário com permissão `ocr.operate`.
-2. Clique em **Ativar monitoramento**. A escolha é lembrada por empresa e retomada no próximo login autorizado.
-3. Posicione a câmera em um ponto de passagem lenta. Confira foco, distância, iluminação e ausência de reflexos. Use a área de reconhecimento para não juntar placas de veículos diferentes.
-4. No Monitor Serial, o comando `CAPTURAR` gera uma rajada de teste. As passagens normais são detectadas por mudança de imagem, sem sensor adicional.
-5. Abra **Ver imagem** e confira as leituras sugeridas. Teste entradas, saídas, placas antigas e Mercosul, erro de leitura e falta de rede.
-6. Confira a presença inicial no Pátio: registre manualmente os veículos que já estão dentro. A primeira movimentação continua sendo uma entrada, conforme a regra existente.
-7. Só depois habilite o registro automático para uma câmera de **um único sentido**. Uma câmera em “ambos” continua em revisão manual: o sistema não inventa a direção a partir de uma única fotografia.
+## Parear pelo aplicativo
 
-A automação exige duas capturas distintas e concordantes da mesma passagem, confiança mínima e placa válida da frota. Uma primeira captura ruim pode ser superada por duas boas seguintes. Placas conflitantes, cenas com múltiplas placas, leitura duvidosa ou captura atrasada ficam para revisão. Um veículo já dentro não recebe outra entrada automática pela mesma câmera de entrada; o equivalente vale para saída.
+1. Em Câmeras → **Cadastrar câmera**, escolha nome/local, linha inicialmente em `0,50` e se **esquerda → direita** significa entrada ou saída. O outro sentido é automaticamente o oposto. Salve com registro automático desmarcado.
+2. Clique **Parear câmera**. Escolha **ESP32-CAM AI Thinker com base MB**, rede Wi-Fi de **2,4 GHz** do seu amigo e a senha dessa rede.
+3. Gere a configuração e envie a linha `CONFIG {...}` ao seu amigo em canal privado. Ela contém senha do Wi-Fi e chave da câmera; não publique nem envie para o repositório.
+4. Ele cola a linha inteira no Monitor Serial e envia. A placa guarda a configuração e reinicia. Não se deve alterar o código para colocar a chave do CircuitDigest.
+5. Aguarde aparecer **Online** no aplicativo. **Configure a chave CircuitDigest no servidor** significa que o dispositivo conectou, mas o segredo do provedor ainda não foi configurado.
+6. Clique **Pedir foto de teste**. Aguarde até 30 segundos e abra **Ver imagem** na captura de teste. Ela não chama o CircuitDigest.
+7. Ajuste a linha e a área observada, se necessário. A linha precisa ficar dentro da área com espaço dos dois lados. Salvar alterações na linha, no lado de entrada, no local ou na área desliga o registro automático e exige nova foto de teste.
+8. Com a foto atual conferida, abra **Editar** e marque o registro automático. Essa ativação exige foto da revisão atual recebida nos últimos 15 minutos.
 
-A detecção simples de movimento não substitui um sensor dedicado nem garante capturar todo veículo em trânsito rápido. O uso previsto é portaria de passagem lenta, com enquadramento calibrado. A confiança do OCR não é uma probabilidade certificada de acerto.
+A foto de teste é uma imagem parada com a linha sobreposta, não uma transmissão de vídeo. `CAPTURAR` no Monitor Serial também pede somente uma foto de teste. `STATUS` informa os estados sem imprimir credenciais. `FORMATAR_FILA` apaga capturas locais pendentes e só deve ser usado conscientemente.
 
-## 8. Falhas e recuperação
+## Teste físico obrigatório antes de confiar na automação
 
-- Sem Wi-Fi: há fila local limitada a seis fotos ou ao espaço disponível. Os reenvios mantêm seus identificadores, inclusive após reiniciar. Sem relógio sincronizado no boot, não são criados registros com horário inventado.
-- Sem computador/monitoramento: a fila no backend é limitada a 30 trabalhos pendentes recentes por câmera. A câmera reduz o ritmo diante de limites; não há fila infinita.
-- Captura pendente por mais de 15 minutos: expira. Não será convertida tardiamente em movimentação automática. Confira o pátio manualmente após uma interrupção.
-- Reconhecimento travado: a reivindicação do trabalho expira e pode ser retomada, com limite de tentativas. Uma resposta antiga não pode concluir o trabalho de outro processamento.
-- Câmera sem comunicação recente: o aplicativo mostra o estado depois de 90 segundos. Estados de erro do dispositivo também aparecem.
-- Revogar chave: bloqueia novas capturas. Gerar outra chave exige atualizar o pareamento USB. Reparear apaga a fila antiga para não enviar fotos antigas a outra câmera/empresa.
-- O comando USB `FORMATAR_FILA` apaga explicitamente as fotos pendentes; use apenas para recuperação consciente do dispositivo.
-- Revisão exige veículo e motivo. Captura com imagem removida ou fora do prazo não pode ser confirmada: use o registro manual do Pátio com observação.
-- Ao sair da conta ou desligar o monitoramento, o aplicativo encerra o leitor e não aplica respostas atrasadas de outra sessão.
+- Fixe a câmera: veículo deve se deslocar visivelmente na horizontal, cruzar a linha e manter a placa legível durante a passagem. Uma câmera que só vê a lateral do carro não consegue ler a placa. Veículos vindo diretamente em direção à lente podem não cruzar a linha horizontalmente.
+- Comece com pista vazia durante alguns segundos. Use um veículo por vez, em baixa velocidade, com iluminação estável. Câmera não deve se mover. Sem flash automático, gravação de vídeo ou sensor de passagem neste firmware.
+- Faça três entradas e três saídas de um veículo cadastrado. Confira cada horário, placa e sentido no aplicativo. Se inverter a imagem ou trocar de posição, refaça a calibração.
+- Pare antes da linha e recue: não deve produzir passagem completa. Pare sobre a linha e oscile: não deve alternar entradas e saídas.
+- Experimente duas pessoas/objetos na área, faróis, sombra e interrupção do Wi-Fi. Confira eventuais falhas/revisões e duplicidades antes de usar em operação.
+- Compare a presença observada com a viagem registrada: uma passagem não deve preencher dados faltantes nem mudar a quilometragem.
 
-## Validação desta entrega
+É uma estimativa por movimento em uma ESP32, não um rastreador visual capaz de reconhecer e seguir vários carros. Sombras, pedestres, oclusão e enquadramento ruim ainda podem causar falhas. O sistema exige confirmação por placa; não trate movimento como certeza de veículo. Ajuste a área para excluir calçada, vegetação e fluxo de pessoas. Para tráfego intenso ou controle de cancela, é necessária outra solução/sensores e homologação adequada.
 
-Testes do sistema, fila/autorização no PostgreSQL isolado com todas as migrations, recepção HTTP, IPC do leitor, interface no Chrome com APIs simuladas e OCR real sobre imagens geradas para teste. O executável Windows do leitor foi gerado e reconheceu uma dessas imagens.
+## Cota, retenção e falhas
 
-Não foram realizados: teste na sua câmera física, avaliação de taxa de acerto com placas reais, compilação concluída do firmware neste Windows, novo instalador completo nesta sessão, implantação no seu Supabase ou teste de ponta a ponta entre hardware, nuvem e aplicativo instalado. Os workflows e os passos acima fazem parte da ativação e homologação.
+A página oficial do CircuitDigest anuncia **100 scans/mês**: https://www.circuitdigest.cloud/anpr/. Esta versão reserva um teto de **80 tentativas/mês** no servidor, compartilhado por todas as empresas/câmeras deste projeto. São até 40 passagens completas sem novas tentativas; chamadas feitas no site ou firmware antigo também consomem a cota da conta e não são contadas pelo nosso teto. Confira o plano real na sua conta antes de dimensionar o uso.
 
-O sistema continua operável manualmente sem câmera. Não habilite automação antes de completar a homologação do seu local e identificar a placa correta.
+Cada imagem da passagem usa uma chamada. Tentativas HTTP também contam no teto preventivo. A câmera não fotografa periodicamente uma pista vazia. O limite padrão de recebimento é 20 fotos/câmera em 24 horas, incluindo testes. Ao esgotar a cota, a captura fica para revisão; o restante do aplicativo continua funcionando.
+
+Se o provedor não informar confiança, a placa continua visível, mas precisa de revisão: o sistema não transforma confiança ausente em 100%. Placas inválidas, não cadastradas, leituras conflitantes, sentido desconhecido, configuração antiga e capturas atrasadas também exigem conferência.
+
+A fila local guarda até seis fotos e expira capturas após 15 minutos; reenvio usa os mesmos identificadores. Se lotar ou faltar energia antes da gravação, a passagem pode não ser registrada. Mais de dois minutos de atraso impede registro automático. Não é uma solução offline garantida.
+
+Imagens são privadas e duram até 24 horas com manutenção ativa; metadados de captura têm retenção de 30 dias. A passagem confirmada permanece no histórico. Ative o agendamento em `ferramentas/administracao/agendar-limpeza-cameras.sql`: o arquivo explica os dois segredos do Vault e a chamada autenticada de manutenção. Ele também retoma a fila de OCR. Sem agendamento, a câmera online ainda retoma o OCR nos sinais periódicos, mas a limpeza não fica garantida. Não coloque a chave do CircuitDigest nesse SQL.
+
+## Onde está cada parte
+
+| Responsabilidade | Arquivo |
+|---|---|
+| Visão de câmeras e capturas | `aplicativos/programa-empresa/telas/tela-cameras.mjs` |
+| Linha, sentido, limite e ativação | `aplicativos/programa-empresa/formularios/formulario-camera.mjs` |
+| Configuração Wi-Fi/pareamento | `aplicativos/programa-empresa/formularios/formulario-parear-camera.mjs` |
+| Conferência da leitura | `aplicativos/programa-empresa/formularios/formulario-revisar-leitura.mjs` |
+| Recepção autenticada e OCR | `supabase/functions/camera-intake/` |
+| Regras, consenso, cota, histórico e isolamento | `supabase/migrations/20261126000100_cameras_linha_virtual_e_nuvem.sql` |
+| Movimento/linha no dispositivo | `dispositivos/esp32-s3/peganafrota-camera/linha_virtual.h` |
+| Câmera, Wi-Fi, fila e TLS | `dispositivos/esp32-s3/peganafrota-camera/peganafrota-camera.ino` |
+| Testes no PostgreSQL e C++ | `ferramentas/testes/cameras/` |
+| Compilação dos dois processadores | `.github/workflows/verificar-camera.yml` |
+
+O leitor Python/Windows anterior permanece apenas como referência de compatibilidade e não integra o instalador nem este fluxo.

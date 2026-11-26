@@ -16,15 +16,10 @@ import {
 } from 'node:path';
 import { fileURLToPath as caminhoDoEndereco } from 'node:url';
 
-// O leitor fica no repositório enquanto a integração com câmera está fora do produto.
+// O OCR da câmera é executado no servidor; o leitor local legado não integra o aplicativo.
 const arquivosCameras = new Set([
   'comunicacao/monitorar-cameras.mjs',
-  'dados/dados-cameras.mjs',
-  'formularios/formulario-camera.mjs',
-  'formularios/formulario-parear-camera.mjs',
-  'formularios/formulario-revisar-leitura.mjs',
   'sistema/processar-imagem.cjs',
-  'telas/tela-cameras.mjs',
 ]);
 
 export function listarArquivos(pasta) {
@@ -175,7 +170,7 @@ export function compilarAplicativo(enderecoEntrada, programaEmpresa = false) {
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    programaEmpresa ? "img-src 'self' data: blob:" : "img-src 'self' data:",
     "font-src 'self'",
     `connect-src 'self' ${origem} ${origem.replace(/^http/, 'ws')} https://viacep.com.br${programaEmpresa ? '' : ' https://brasilapi.com.br'}`,
     "object-src 'none'",

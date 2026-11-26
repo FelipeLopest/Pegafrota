@@ -44,6 +44,8 @@ export const MENU = [
     roles: ['company_admin', 'fleet_manager', 'operator'],
   },
 
+  { path: '/cameras', pattern: '/cameras', label: 'Câmeras', icon: 'camera', permission: 'cameras.read', roles: ['company_admin', 'fleet_manager', 'operator'] },
+
   { group: 'Cadastros' },
   {
     path: '/veiculos',

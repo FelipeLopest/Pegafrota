@@ -39,6 +39,7 @@ const EXTENSOES_IGNORADAS = new Set([
 ]);
 
 const REGRAS = [
+  { id: 'circuitdigest-key', description: 'chave privada CircuitDigest', pattern: /\bcd_[a-zA-Z0-9]+_\d{6}_[a-zA-Z0-9]{6,}\b/g },
   {
     id: 'service-role-jwt',
     description: 'JWT com papel service_role',

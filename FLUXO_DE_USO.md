@@ -42,3 +42,8 @@ As telas internas têm Voltar. Ao abrir um veículo ou motorista pela lista, o b
 A Visão geral mantém os gráficos e indicadores, com período fixo dos últimos 30 dias. Relatórios continua permitindo escolher períodos para análises específicas. As leituras de quilometragem necessárias para viagens, abastecimentos e manutenção continuam presentes, assim como o histórico recente nos detalhes do veículo.
 
 Importação mantém modelos Excel/CSV, instruções, prévia, validação e retomada. Equipe, relatórios, cadastros e o painel administrativo foram preservados. A câmera continua oculta.
+
+
+## Câmera opcional na versão 1.3.0
+
+A aba Câmeras permite parear a ESP32, pedir uma foto de teste, ajustar a linha e escolher qual direção representa entrada. Duas leituras concordantes podem registrar uma passagem física. No Pátio, essa observação fica separada da situação da viagem: não altera motorista, destino, quilometragem ou encerramento. A operação sem câmera continua a mesma. Siga `ATIVAR_CAMERAS.md` antes de ativar a automação; a placa precisa de novo firmware e calibração física.

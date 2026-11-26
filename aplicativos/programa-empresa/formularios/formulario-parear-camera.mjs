@@ -22,12 +22,13 @@ export async function abrirFormularioPareamento(camera, { executar }) {
   });
   const perfil = criarElemento('select', { class: 'select' }, [
     criarElemento('option', { value: '', text: 'Identifique o modelo exato antes de parear' }),
+    criarElemento('option', { value: 'ai-thinker-esp32-cam', text: 'ESP32-CAM AI Thinker com base MB (ESP32 clássico)' }),
     criarElemento('option', { value: 'esp32s3-eye', text: 'Espressif ESP32-S3-EYE' }),
     criarElemento('option', { value: 'xiao-esp32s3-sense', text: 'Seeed XIAO ESP32S3 Sense' }),
   ]);
   let segredo = null;
   modal({
-    title: 'Parear câmera ESP32-S3',
+    title: 'Parear câmera ESP32',
     body: criarElemento('div', {}, [
       aviso,
       campo({ id: 'par-modelo', label: 'Modelo da placa', control: perfil }),

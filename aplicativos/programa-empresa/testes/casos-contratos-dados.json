@@ -950,7 +950,7 @@
     "argumentos": [],
     "chamadas": [
       {
-        "caminho": "/rest/v1/rpc/trip_yard_snapshot",
+        "caminho": "/rest/v1/rpc/camera_yard_snapshot",
         "metodo": "POST",
         "corpo": {
           "p_vehicle_id": null

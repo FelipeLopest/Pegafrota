@@ -14,22 +14,13 @@ export const dadosCameras = {
   capturas: () =>
     selecionar('camera_captures', {
       columns:
-        'id,camera_id,captured_at,received_at,status,suggested_plate,confidence,object_path,image_deleted_at,result,error_message',
+        'id,camera_id,captured_at,received_at,status,suggested_plate,confidence,capture_kind,detected_direction,line_revision,line_config,object_path,image_deleted_at,result,error_message',
       order: 'received_at.desc',
       limit: 60,
     }),
-  salvar: (dados) =>
-    rpc('camera_save', {
-      p_camera_id: dados.p_camera_id,
-      p_name: dados.p_name,
-      p_location_id: dados.p_location_id,
-      p_direction: dados.p_direction,
-      p_active: dados.p_active,
-      p_automatic: dados.p_automatic,
-      p_min_confidence: dados.p_min_confidence,
-      p_roi: dados.p_roi,
-      p_daily_limit: dados.p_daily_limit,
-    }),
+  salvar: (dados) => executarMutacao(() => rpc('camera_line_save', { p_camera_id: dados.p_camera_id, p_name: dados.p_name, p_location_id: dados.p_location_id, p_active: dados.p_active, p_automatic: dados.p_automatic, p_min_confidence: dados.p_min_confidence, p_roi: dados.p_roi, p_daily_limit: dados.p_daily_limit, p_line_position: dados.p_line_position, p_entry_from: dados.p_entry_from }), 'cameras', 'yard'),
+  ignorar: (identificador) => rpc('camera_line_ignore', { p_capture_id: identificador }),
+  solicitarFoto: (identificador) => rpc('camera_request_preview', { p_camera_id: identificador }),
   chave: (identificador, revogar = false) =>
     rpc('camera_rotate_key', { p_camera_id: identificador, p_revoke_only: revogar }),
   reservar: () => rpc('camera_claim'),
@@ -49,13 +40,14 @@ export const dadosCameras = {
       'vehicles',
       'dashboard',
     ),
-  revisar: (identificador, veiculo, motivo) =>
+  revisar: (identificador, veiculo, motivo, sentido) =>
     executarMutacao(
       () =>
-        rpc('camera_review', {
+        rpc('camera_line_review', {
           p_capture_id: identificador,
           p_vehicle_id: veiculo,
           p_reason: motivo,
+          p_direction: sentido,
         }),
       'movements',
       'yard',

@@ -1,6 +1,6 @@
 {
   "name": "peganafrota",
-  "version": "1.2.7",
+  "version": "1.3.0",
   "private": true,
   "description": "PegaNaFrota — monorepo de produção (Desktop das empresas + Admin Web da plataforma)",
   "engines": {
@@ -68,7 +68,9 @@
     "test:evolucao:db": "node ferramentas/testes/evolucao/testar-banco.cjs",
     "test:auditoria:db": "node ferramentas/testes/evolucao/testar-auditoria.cjs",
     "test:provisionamento:db": "node ferramentas/testes/evolucao/testar-provisionamento.cjs",
-    "test:exclusoes:db": "node ferramentas/testes/evolucao/testar-exclusoes-administrativas.cjs"
+    "test:exclusoes:db": "node ferramentas/testes/evolucao/testar-exclusoes-administrativas.cjs",
+    "test:camera:cloud": "node --experimental-strip-types --test supabase/tests/edge/camera-cloud.test.mjs",
+    "test:camera:line": "node ferramentas/testes/cameras/testar-linha-e-nuvem.mjs"
   },
   "devDependencies": {
     "electron-builder": "^26.15.3",

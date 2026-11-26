@@ -19,6 +19,10 @@ jobs:
       - run: npm run test:auditoria:db
       - run: npm run test:provisionamento:db
       - run: npm run test:exclusoes:db
+      - run: npm run test:camera:db
+      - run: npm run test:camera:line
+      - run: npm run test:camera:edge
+      - run: npm run test:camera:cloud
       - run: npm run gerar:instalador
       - uses: actions/upload-artifact@v4
         with:

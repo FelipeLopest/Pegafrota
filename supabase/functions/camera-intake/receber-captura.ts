@@ -65,6 +65,9 @@ export async function lerImagemLimitada(requisicao: Request): Promise<Uint8Array
 
 type Dependencias = {
   reservar: (dados: Record<string, unknown>) => Promise<any>;
+  reservarLinha?: (dados: Record<string, unknown>) => Promise<any>;
+  agendar?: (identificador: string | null) => void;
+  reconhecimentoPronto?: boolean;
   salvar: (caminho: string, imagem: Uint8Array) => Promise<void>;
   concluir: (identificador: string) => Promise<void>;
 };
@@ -105,7 +108,7 @@ export function criarRecepcaoCamera(dependencias: Dependencias) {
         imagem = await lerImagemLimitada(requisicao);
       } else if (Number(requisicao.headers.get('content-length') || 0) > 0)
         return responder({ error: 'EMPTY_HEARTBEAT_REQUIRED' }, 400);
-      const reserva = await dependencias.reservar({
+      const parametros = {
         p_key: chave,
         p_event_id: batimento ? null : evento,
         p_passage_id: batimento ? null : passagem,
@@ -113,14 +116,27 @@ export function criarRecepcaoCamera(dependencias: Dependencias) {
         p_heartbeat: batimento,
         p_version: versao,
         p_status: (requisicao.headers.get('x-camera-status') || 'ready').slice(0, 40),
-      });
-      if (batimento) return responder(reserva);
+      };
+      const tipo = requisicao.headers.get('x-camera-kind');
+      let reserva;
+      if (tipo && dependencias.reservarLinha) {
+        const cruzamento = requisicao.headers.get('x-camera-crossing') || 'unknown';
+        const revisao = requisicao.headers.get('x-camera-line-revision') || '0';
+        if (!['crossing','preview'].includes(tipo) || !['unknown','left_to_right','right_to_left'].includes(cruzamento) || !/^\d{1,9}$/.test(revisao))
+          return responder({error:'INVALID_CAPTURE'},400);
+        reserva = await dependencias.reservarLinha({...parametros,p_kind:tipo,p_crossing:cruzamento,p_revision:Number(revisao)});
+      } else reserva = await dependencias.reservar(parametros);
+      if (batimento) {
+        dependencias.agendar?.(null);
+        return responder({...reserva,...(dependencias.reconhecimentoPronto === undefined ? {} : {processorReady:dependencias.reconhecimentoPronto})});
+      }
       if (!reserva.duplicate) {
         if (!/^[a-f0-9-]{36}\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.jpg$/.test(reserva.path))
           throw new Error('INVALID_RESERVATION');
         await dependencias.salvar(reserva.path, imagem!);
         await dependencias.concluir(reserva.id);
       }
+      if (tipo === 'crossing') dependencias.agendar?.(reserva.id);
       return responder(
         { accepted: true, id: reserva.id, duplicate: Boolean(reserva.duplicate) },
         202,
@@ -132,6 +148,7 @@ export function criarRecepcaoCamera(dependencias: Dependencias) {
       if (/DEVICE_RATE_LIMIT|DEVICE_QUEUE_FULL|DEVICE_DAILY_LIMIT/.test(mensagem))
         return responder({ error: 'RETRY_LATER' }, 429);
       if (mensagem.includes('IMAGE_TOO_LARGE')) return responder({ error: 'IMAGE_TOO_LARGE' }, 413);
+      if (mensagem.includes('CAPTURE_CONFLICT')) return responder({ error: 'CAPTURE_CONFLICT' },409);
       if (/INVALID_IMAGE|CAPTURE_INVALID_TIME/.test(mensagem))
         return responder({ error: 'INVALID_CAPTURE' }, 400);
       return responder({ error: 'CAPTURE_UNAVAILABLE' }, 503);

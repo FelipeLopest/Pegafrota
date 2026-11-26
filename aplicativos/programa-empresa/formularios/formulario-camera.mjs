@@ -25,16 +25,11 @@ export async function abrirFormularioCamera(camera = null, { executar } = {}) {
         .map((l) => criarElemento('option', { value: l.id, text: l.name })),
     );
     local.value = camera?.location_id || locais[0]?.id || '';
-    const direcao = criarElemento(
-      'select',
-      { class: 'select' },
-      [
-        ['entry', 'Somente entrada'],
-        ['exit', 'Somente saída'],
-        ['both', 'Ambas: somente revisão manual'],
-      ].map(([valor, rotulo]) => criarElemento('option', { value: valor, text: rotulo })),
-    );
-    direcao.value = camera?.direction || 'entry';
+    const direcao = criarElemento('select', { class: 'select' }, [
+      criarElemento('option', { value: 'left', text: 'Esquerda → direita é ENTRADA' }),
+      criarElemento('option', { value: 'right', text: 'Direita → esquerda é ENTRADA' }),
+    ]);
+    direcao.value = camera?.settings?.line?.entryFrom || 'left';
     const ativa = criarElemento('input', { type: 'checkbox' });
     ativa.checked = camera?.active ?? true;
     const automatica = criarElemento('input', { type: 'checkbox' });
@@ -42,25 +37,28 @@ export async function abrirFormularioCamera(camera = null, { executar } = {}) {
     const corpo = criarElemento('div', {}, [
       entrada('nome', 'Nome da câmera', camera?.name || ''),
       campo({ id: 'cam-local', label: 'Local', control: local }),
-      campo({ id: 'cam-direcao', label: 'Sentido observado pela câmera', control: direcao }),
+      campo({ id: 'cam-direcao', label: 'Sentido na imagem (a outra direção será saída)', control: direcao }),
+      entrada('linha', 'Posição da linha na imagem (0,10 a 0,90)', camera?.settings?.line?.position ?? 0.5, 'number'),
       entrada('confianca', 'Confiança mínima (0,80 a 1)', camera?.min_confidence ?? 0.9, 'number'),
-      entrada('limite', 'Limite de fotos por 24 horas (1 a 10000)', camera?.settings?.dailyCaptureLimit ?? 1000, 'number'),
-      criarElemento('p', { class: 'muted', text: 'Cada passagem gera até três fotos. O limite ajuda a controlar armazenamento e transferência.' }),
+      entrada('limite', 'Limite de fotos por 24 horas (1 a 10000)', camera?.settings?.dailyCaptureLimit ?? 20, 'number'),
+      criarElemento('p', { class: 'muted', text: 'Cada passagem usa duas fotos. Fotos de teste não usam reconhecimento. A cota do provedor é compartilhada entre suas câmeras.' }),
       entrada(
         'roi',
-        'Área da placa: esquerda, topo, direita, base (0 a 1)',
+        'Área de passagem: esquerda, topo, direita, base (0 a 1)',
         (camera?.settings?.roi || [0, 0, 1, 1]).join(','),
       ),
       criarElemento('label', {}, [ativa, ' Câmera ativa']),
       criarElemento('br'),
       criarElemento('label', {}, [
         automatica,
-        ' Ativar movimentação automática após calibrar e testar a câmera',
+        ' Registrar passagens automaticamente após conferir a foto de teste',
       ]),
       criarElemento('p', {
-        text: 'Comece com a automação desativada. Posicione a câmera, confira as fotos e ajuste a área da placa. A automação exige duas capturas concordantes; câmeras bidirecionais ficam em revisão manual.',
+        text: 'Salve, pareie a câmera e peça uma foto de teste. Confira a linha e os sentidos antes de ativar. Alterar a linha ou a área desativa a automação até nova conferência. Viagens continuam sendo controladas na aba Viagens.',
       }),
     ]);
+    for (const nome of ['linha', 'confianca']) { campos[nome].step = '0.01'; campos[nome].min = nome === 'linha' ? '0.1' : '0.8'; campos[nome].max = nome === 'linha' ? '0.9' : '1'; }
+    if (!locais.length) corpo.prepend(criarElemento('a', { href: '#/locais', text: 'Cadastre primeiro um local de instalação em Locais e pátios.' }));
     let janela;
     janela = modal({
       title: camera ? 'Editar câmera' : 'Cadastrar câmera',
@@ -74,7 +72,8 @@ export async function abrirFormularioCamera(camera = null, { executar } = {}) {
               p_camera_id: camera?.id || null,
               p_name: campos.nome.value,
               p_location_id: local.value,
-              p_direction: direcao.value,
+              p_line_position: Number(campos.linha.value),
+              p_entry_from: direcao.value,
               p_active: ativa.checked,
               p_automatic: automatica.checked,
               p_min_confidence: Number(campos.confianca.value),

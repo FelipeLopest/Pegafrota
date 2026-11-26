@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { processarPendentes } from '../camera-intake/reconhecer-na-nuvem.ts';
 const chave = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const servidor = createClient(Deno.env.get('SUPABASE_URL')!, chave, {
   auth: { persistSession: false },
@@ -8,6 +9,7 @@ Deno.serve(async (requisicao) => {
     return new Response(null, { status: 401 });
   let removidas = 0;
   try {
+    await processarPendentes(servidor,Deno.env.get('CIRCUITDIGEST_API_KEY') || '',Math.min(100000,Math.max(1,Number(Deno.env.get('CIRCUITDIGEST_MONTHLY_LIMIT') || 80) || 80))).catch(() => {});
     // Limite por execução: manutenção retomável, sem processar infinitamente na Edge Function.
     for (let lote = 0; lote < 5; lote++) {
       const { data, error } = await servidor.rpc('camera_expired_images', { p_limit: 100 });

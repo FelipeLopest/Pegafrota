@@ -1,6 +1,7 @@
-// ESP32-S3, Arduino-ESP32 3.x, ArduinoJson 7.
+// ESP32-CAM AI Thinker (base MB) e perfis S3, Arduino-ESP32 3.3.4, ArduinoJson 7.4.2.
 // Pareamento uma vez por USB. Sem chave administrativa, sem HTTP inseguro ou OTA aberto.
 #include <Arduino.h>
+#include <atomic>
 #include <WiFi.h>
 #include <Preferences.h>
 #include <LittleFS.h>
@@ -13,24 +14,32 @@
 #include "esp_crt_bundle.h"
 #include "esp_random.h"
 #include "perfis_camera.h"
-#if !CONFIG_IDF_TARGET_ESP32S3
-#error "Este firmware exige uma placa ESP32-S3."
+#include "linha_virtual.h"
+#include "freertos/semphr.h"
+#if !CONFIG_IDF_TARGET_ESP32S3 && !CONFIG_IDF_TARGET_ESP32
+#error "Selecione ESP32-CAM AI Thinker ou ESP32-S3."
 #endif
 
-const char *VERSAO = "pnf-s3-1.0.0";
+const char *VERSAO = "pnf-camera-1.3.0";
 const size_t LIMITE_JPEG = 307200;
 Preferences preferencias;
 String ssid, senha, endpoint, chave, perfil, entradaSerial;
-bool espelhar=false, inverter=false, configurada=false, cameraPronta=false, discoPronto=false, bloqueada=false;
+bool espelhar=false, inverter=false, configurada=false;
+std::atomic<bool> cameraPronta{false}, discoPronto{false}, bloqueada{false};
 uint32_t proximaFoto=0, proximoEnvio=0, proximoSinal=0, proximaConexao=0;
 uint32_t esperaEnvio=1000;
-uint8_t anterior[432];
-bool temAnterior=false;
-bool filaComProblema=false;
-String passagem;
-int fotosRestantes=0;
-uint32_t fimRajada=0;
-float areaMovimento[4]={0,0,1,1};
+SemaphoreHandle_t travaDisco, travaAjustes;
+LinhaVirtual rastreador;
+FundoMovimento fundo;
+std::atomic<bool> filaComProblema{false}, reconhecimentoPronto{false};
+float areaMovimento[4]={0,0,1,1}, posicaoLinha=.5;
+int revisaoLinha=0, revisaoAplicada=-1;
+String pedidoFoto, ultimoPedido;
+uint8_t *fotoDaLinha=nullptr;
+size_t tamanhoFotoLinha=0;
+time_t horarioFotoLinha=0;
+float areaAplicada[4]={0,0,1,1};
+float linhaAplicada=.5;
 int falhasCaptura=0;
 uint32_t proximaInicializacao=0;
 
@@ -68,6 +77,15 @@ void configurarDisco() {
   // Formatar automaticamente somente no primeiro pareamento de um dispositivo novo.
   if(!discoPronto && !configurada) { LittleFS.format(); discoPronto=LittleFS.begin(false); }
   if(discoPronto && !LittleFS.exists("/fila")) LittleFS.mkdir("/fila");
+  if(discoPronto) {
+    File diretorio=LittleFS.open("/fila"); File item=diretorio.openNextFile();
+    while(item) {
+      String nome=item.path(); item.close();
+      if(nome.endsWith(".jpg") && !LittleFS.exists(nome.substring(0,nome.length()-4)+".json")) LittleFS.remove(nome);
+      item=diretorio.openNextFile();
+    }
+    diretorio.close();
+  }
 }
 
 bool iniciarCamera() {
@@ -94,14 +112,16 @@ void aplicarPareamento(const String &texto) {
   String novoPerfil=dados["boardProfile"]|"";
   camera_config_t teste={};
   if(!endpointValido(novoEndpoint) || novaChave.length()!=69 || !novaChave.startsWith("pnfc_") || novoSsid.length()<1 || novoSsid.length()>32 || novaSenha.length()>63 || !aplicarPerfil(novoPerfil,teste)) {
-    Serial.println("ERRO: confira endpoint, chave, Wi-Fi e modelo exato da placa. Perfis: esp32s3-eye ou xiao-esp32s3-sense."); return;
+    Serial.println("ERRO: confira endpoint, chave, Wi-Fi e modelo exato da placa. Perfis: ai-thinker-esp32-cam, esp32s3-eye ou xiao-esp32s3-sense."); return;
   }
   for(size_t i=5;i<novaChave.length();i++) if(!isHexadecimalDigit(novaChave[i])) { Serial.println("ERRO: chave invalida."); return; }
   // Reparear nunca transmite fotos antigas para outra credencial/câmera/empresa.
   if(discoPronto && preferencias.getString("chave","")!=novaChave) {
+    xSemaphoreTake(travaDisco,portMAX_DELAY);
     File diretorio=LittleFS.open("/fila"); File item=diretorio.openNextFile();
     while(item) { String nome=item.path(); item.close(); LittleFS.remove(nome); item=diretorio.openNextFile(); }
     diretorio.close();
+    xSemaphoreGive(travaDisco);
   }
   preferencias.putString("ssid",novoSsid); preferencias.putString("senha",novaSenha);
   preferencias.putString("endpoint",novoEndpoint); preferencias.putString("chave",novaChave);
@@ -119,9 +139,9 @@ void comandosUsb() {
     if(letra=='\r') continue;
     if(letra=='\n') {
       if(entradaSerial.startsWith("CONFIG ")) aplicarPareamento(entradaSerial.substring(7));
-      else if(entradaSerial=="CAPTURAR" && cameraPronta) { passagem=uuidNovo(); fotosRestantes=3; Serial.println("Rajada de teste solicitada."); }
+      else if(entradaSerial=="CAPTURAR" && cameraPronta) { xSemaphoreTake(travaAjustes,portMAX_DELAY); pedidoFoto=uuidNovo(); xSemaphoreGive(travaAjustes); Serial.println("Foto de teste solicitada; nao registra passagem."); }
       else if(entradaSerial=="STATUS") Serial.printf("WiFi=%s camera=%s fila=%s bloqueada=%s\n",WiFi.status()==WL_CONNECTED?"conectada":"offline",cameraPronta?"pronta":"erro",discoPronto?"disponivel":"erro",bloqueada?"sim":"nao");
-      else if(entradaSerial=="FORMATAR_FILA") { LittleFS.end(); LittleFS.format(); discoPronto=LittleFS.begin(false); if(discoPronto) LittleFS.mkdir("/fila"); Serial.println("Fila local apagada por comando explicito."); }
+      else if(entradaSerial=="FORMATAR_FILA") { xSemaphoreTake(travaDisco,portMAX_DELAY); LittleFS.end(); LittleFS.format(); discoPronto=LittleFS.begin(false); if(discoPronto) LittleFS.mkdir("/fila"); xSemaphoreGive(travaDisco); Serial.println("Fila local apagada por comando explicito."); }
       else Serial.println("Comandos: CONFIG {json}, STATUS, CAPTURAR, FORMATAR_FILA (apaga capturas pendentes).");
       entradaSerial="";
     } else if(entradaSerial.length()<2048) entradaSerial+=letra;
@@ -129,29 +149,39 @@ void comandosUsb() {
   }
 }
 
-bool detectarMovimento(camera_fb_t *foto) {
-  size_t tamanho=static_cast<size_t>(foto->width)*foto->height*3;
-  uint8_t *rgb=static_cast<uint8_t*>(ps_malloc(tamanho));
-  if(!rgb) return false;
-  bool sucesso=fmt2rgb888(foto->buf,foto->len,PIXFORMAT_JPEG,rgb);
-  if(!sucesso) { free(rgb); return false; }
-  int alterados=0;
-  for(int linha=0;linha<18;linha++) for(int coluna=0;coluna<24;coluna++) {
-    size_t x=(areaMovimento[0]+(coluna+1)*(areaMovimento[2]-areaMovimento[0])/25)*foto->width;
-    size_t y=(areaMovimento[1]+(linha+1)*(areaMovimento[3]-areaMovimento[1])/19)*foto->height;
-    size_t posicao=(y*foto->width+x)*3, indice=linha*24+coluna;
-    uint8_t cinza=(static_cast<int>(rgb[posicao])+rgb[posicao+1]+rgb[posicao+2])/3;
-    if(temAnterior && abs(static_cast<int>(cinza)-anterior[indice])>18) alterados++;
-    anterior[indice]=cinza;
-  }
-  free(rgb);
-  bool movimento=temAnterior && alterados>65;
-  temAnterior=true;
-  return movimento;
+void limparFotoLinha() {
+  if(fotoDaLinha) free(fotoDaLinha);
+  fotoDaLinha=nullptr; tamanhoFotoLinha=0;
 }
 
-bool salvarCaptura(camera_fb_t *foto) {
-  if(!discoPronto || !relogioPronto() || foto->len>LIMITE_JPEG || LittleFS.totalBytes()-LittleFS.usedBytes()<foto->len+4096) return false;
+int detectarCruzamento(camera_fb_t *foto) {
+  size_t tamanho=static_cast<size_t>(foto->width)*foto->height*3;
+  uint8_t *rgb=static_cast<uint8_t*>(ps_malloc(tamanho));
+  if(!rgb) { rastreador.reiniciar(); return 0; }
+  if(!fmt2rgb888(foto->buf,foto->len,PIXFORMAT_JPEG,rgb)) { free(rgb); rastreador.reiniciar(); return 0; }
+  uint8_t cinza[768];
+  for(int y=0;y<24;y++) for(int x=0;x<32;x++) {
+    size_t px=(areaAplicada[0]+(x+.5f)*(areaAplicada[2]-areaAplicada[0])/32)*foto->width;
+    size_t py=(areaAplicada[1]+(y+.5f)*(areaAplicada[3]-areaAplicada[1])/24)*foto->height;
+    size_t indice=(py*foto->width+px)*3;
+    cinza[y*32+x]=(rgb[indice]*77+rgb[indice+1]*150+rgb[indice+2]*29)/256;
+  }
+  free(rgb);
+  float centro=0; bool ambiguo=false;
+  bool valido=fundo.localizar(cinza,centro,ambiguo);
+  float linhaLocal=(linhaAplicada-areaAplicada[0])/(areaAplicada[2]-areaAplicada[0]);
+  int resultado=rastreador.atualizar(centro,valido,ambiguo,millis(),linhaLocal);
+  if(rastreador.fotografar && !fotoDaLinha && foto->len<=LIMITE_JPEG) {
+    fotoDaLinha=static_cast<uint8_t*>(ps_malloc(foto->len));
+    if(fotoDaLinha) { memcpy(fotoDaLinha,foto->buf,foto->len); tamanhoFotoLinha=foto->len; horarioFotoLinha=time(nullptr); }
+  }
+  if(fotoDaLinha && (ambiguo || time(nullptr)-horarioFotoLinha>5)) limparFotoLinha();
+  return resultado;
+}
+
+// Chamador mantém travaDisco. Salva sem nunca reutilizar o framebuffer após devolvê-lo.
+bool salvarCaptura(const uint8_t *dados,size_t tamanho,time_t horario,const String &grupo,const String &tipo,const String &sentido,int revisao) {
+  if(!discoPronto || !relogioPronto() || tamanho>LIMITE_JPEG || LittleFS.totalBytes()-LittleFS.usedBytes()<tamanho+4096) return false;
   File diretorio=LittleFS.open("/fila"); int quantidade=0;
   File item=diretorio.openNextFile();
   while(item) { if(String(item.name()).endsWith(".json")) quantidade++; item.close(); item=diretorio.openNextFile(); }
@@ -159,17 +189,18 @@ bool salvarCaptura(camera_fb_t *foto) {
   if(quantidade>=6) return false;
   String evento=uuidNovo(), base="/fila/"+evento;
   File jpeg=LittleFS.open(base+".jpg","w");
-  if(!jpeg || jpeg.write(foto->buf,foto->len)!=foto->len) { jpeg.close(); LittleFS.remove(base+".jpg"); return false; }
+  if(!jpeg || jpeg.write(dados,tamanho)!=tamanho) { jpeg.close(); LittleFS.remove(base+".jpg"); return false; }
   jpeg.close();
-  JsonDocument metadados; metadados["event"]=evento; metadados["passage"]=passagem; metadados["epoch"]=static_cast<long>(time(nullptr));
+  JsonDocument metadados;
+  metadados["event"]=evento; metadados["passage"]=grupo; metadados["epoch"]=static_cast<long>(horario);
+  metadados["kind"]=tipo; metadados["crossing"]=sentido; metadados["revision"]=revisao;
   File registro=LittleFS.open(base+".json","w");
-  if(!registro) { LittleFS.remove(base+".jpg"); return false; }
-  size_t escritos=serializeJson(metadados,registro); registro.close();
+  size_t escritos=registro?serializeJson(metadados,registro):0; registro.close();
   if(!escritos) { LittleFS.remove(base+".json"); LittleFS.remove(base+".jpg"); return false; }
   return true;
 }
 
-int postar(const uint8_t *dados,size_t tamanho,const String &evento="",const String &grupo="",time_t horario=0) {
+int postar(const uint8_t *dados,size_t tamanho,const String &evento="",const String &grupo="",time_t horario=0,const String &tipo="crossing",const String &sentido="unknown",int revisao=0) {
   esp_http_client_config_t config={};
   String resposta;
   config.url=endpoint.c_str(); config.crt_bundle_attach=esp_crt_bundle_attach;
@@ -180,7 +211,11 @@ int postar(const uint8_t *dados,size_t tamanho,const String &evento="",const Str
   esp_http_client_set_method(cliente,HTTP_METHOD_POST);
   esp_http_client_set_header(cliente,"x-camera-key",chave.c_str());
   esp_http_client_set_header(cliente,"x-camera-version",VERSAO);
-  const char *estado=!discoPronto?"storage_error":!cameraPronta?"camera_error":bloqueada?"unauthorized":filaComProblema?"queue_full":"ready";
+  esp_http_client_set_header(cliente,"x-camera-kind",tipo.c_str());
+  esp_http_client_set_header(cliente,"x-camera-crossing",sentido.c_str());
+  String textoRevisao=String(revisao);
+  esp_http_client_set_header(cliente,"x-camera-line-revision",textoRevisao.c_str());
+  const char *estado=!discoPronto?"storage_error":!cameraPronta?"camera_error":bloqueada?"unauthorized":filaComProblema?"queue_full":!reconhecimentoPronto?"processor_not_configured":"ready";
   esp_http_client_set_header(cliente,"x-camera-status",estado);
   if(!dados) esp_http_client_set_header(cliente,"x-camera-heartbeat","1");
   else {
@@ -196,11 +231,22 @@ int postar(const uint8_t *dados,size_t tamanho,const String &evento="",const Str
   esp_http_client_cleanup(cliente);
   if(!dados && status==200) {
     JsonDocument ajustes;
-    if(!deserializeJson(ajustes,resposta) && ajustes["roi"].is<JsonArray>() && ajustes["roi"].size()==4) {
-      float nova[4]; bool valida=true,mudou=false;
-      for(int i=0;i<4;i++) { nova[i]=ajustes["roi"][i].as<float>(); if(!isfinite(nova[i])||nova[i]<0||nova[i]>1) valida=false; if(abs(nova[i]-areaMovimento[i])>0.001) mudou=true; }
-      if(nova[2]-nova[0]<0.1 || nova[3]-nova[1]<0.1) valida=false;
-      if(valida && mudou) { for(int i=0;i<4;i++) areaMovimento[i]=nova[i]; temAnterior=false; }
+    if(!deserializeJson(ajustes,resposta)) {
+      xSemaphoreTake(travaAjustes,portMAX_DELAY);
+      reconhecimentoPronto=ajustes["processorReady"]|false;
+      if(ajustes["roi"].is<JsonArray>() && ajustes["roi"].size()==4) {
+        float nova[4]; bool valida=true;
+        for(int i=0;i<4;i++) { nova[i]=ajustes["roi"][i].as<float>(); if(!isfinite(nova[i])||nova[i]<0||nova[i]>1) valida=false; }
+        if(nova[2]-nova[0]<.1 || nova[3]-nova[1]<.1) valida=false;
+        float linha=ajustes["line"]["position"]|.5f;
+        if(valida && linha>nova[0]+.02 && linha<nova[2]-.02) {
+          for(int i=0;i<4;i++) areaMovimento[i]=nova[i];
+          posicaoLinha=linha; revisaoLinha=ajustes["line"]["revision"]|0;
+        }
+      }
+      String pedido=ajustes["preview"]["id"]|"";
+      if(pedido.length() && pedido!=ultimoPedido) pedidoFoto=pedido;
+      xSemaphoreGive(travaAjustes);
     }
   }
   return status;
@@ -208,6 +254,7 @@ int postar(const uint8_t *dados,size_t tamanho,const String &evento="",const Str
 
 void enviarFila() {
   if(!discoPronto || bloqueada) return;
+  xSemaphoreTake(travaDisco,portMAX_DELAY);
   File diretorio=LittleFS.open("/fila"); File item=diretorio.openNextFile();
   String escolhido=""; long maisAntigo=LONG_MAX;
   while(item) {
@@ -219,21 +266,24 @@ void enviarFila() {
     item.close(); item=diretorio.openNextFile();
   }
   diretorio.close();
-  if(!escolhido.length()) return;
+  if(!escolhido.length()) { xSemaphoreGive(travaDisco); return; }
   if(!escolhido.startsWith("/")) escolhido="/fila/"+escolhido;
   File registro=LittleFS.open(escolhido,"r"); JsonDocument meta;
-  if(deserializeJson(meta,registro)) { registro.close(); return; } registro.close();
+  if(deserializeJson(meta,registro)) { registro.close(); LittleFS.remove(escolhido.substring(0,escolhido.length()-5)+".jpg"); LittleFS.remove(escolhido); xSemaphoreGive(travaDisco); return; } registro.close();
   String base=escolhido.substring(0,escolhido.length()-5);
-  if(time(nullptr)-maisAntigo>900) { LittleFS.remove(base+".jpg"); LittleFS.remove(escolhido); Serial.println("Captura pendente expirada: conferir movimentacao manual."); return; }
+  if(time(nullptr)-maisAntigo>900) { LittleFS.remove(base+".jpg"); LittleFS.remove(escolhido); Serial.println("Captura pendente expirada: conferir historico."); xSemaphoreGive(travaDisco); return; }
   File foto=LittleFS.open(base+".jpg","r");
-  if(!foto || foto.size()>LIMITE_JPEG || foto.size()<4) { foto.close(); LittleFS.remove(base+".jpg"); LittleFS.remove(escolhido); return; }
+  if(!foto || foto.size()>LIMITE_JPEG || foto.size()<4) { foto.close(); LittleFS.remove(base+".jpg"); LittleFS.remove(escolhido); xSemaphoreGive(travaDisco); return; }
   size_t tamanho=foto.size(); uint8_t *dados=static_cast<uint8_t*>(ps_malloc(tamanho));
-  if(!dados) { foto.close(); return; }
-  if(foto.read(dados,tamanho)!=tamanho) { free(dados); foto.close(); return; } foto.close();
-  int status=postar(dados,tamanho,meta["event"].as<String>(),meta["passage"].as<String>(),maisAntigo);
+  if(!dados) { foto.close(); xSemaphoreGive(travaDisco); return; }
+  if(foto.read(dados,tamanho)!=tamanho) { free(dados); foto.close(); xSemaphoreGive(travaDisco); return; } foto.close();
+  xSemaphoreGive(travaDisco);
+  int status=postar(dados,tamanho,meta["event"].as<String>(),meta["passage"].as<String>(),maisAntigo,meta["kind"]|"preview",meta["crossing"]|"unknown",meta["revision"]|0);
   free(dados);
-  if(status==200 || status==202 || status==400 || status==413 || status==415) {
+  if(status==200 || status==202 || status==400 || status==409 || status==413 || status==415) {
+    xSemaphoreTake(travaDisco,portMAX_DELAY);
     LittleFS.remove(base+".jpg"); LittleFS.remove(escolhido); esperaEnvio=1000;
+    xSemaphoreGive(travaDisco);
     filaComProblema=false;
     Serial.printf("Captura: HTTP %d\n",status);
   } else {
@@ -243,41 +293,75 @@ void enviarFila() {
   }
 }
 
+void tarefaRede(void *) {
+  while(true) {
+    if(WiFi.status()!=WL_CONNECTED && chegou(proximaConexao)) { WiFi.reconnect(); proximaConexao=millis()+15000; }
+    if(WiFi.status()==WL_CONNECTED && relogioPronto()) {
+      if(chegou(proximoSinal)) {
+        int estado=postar(nullptr,0);
+        if(estado==200) bloqueada=false; else if(estado==401 || estado==403) bloqueada=true;
+        proximoSinal=millis()+15000; proximoEnvio=millis()+1000;
+      }
+      if(chegou(proximoEnvio)) { enviarFila(); proximoEnvio=millis()+esperaEnvio; }
+    }
+    vTaskDelay(pdMS_TO_TICKS(30));
+  }
+}
+
 void setup() {
   Serial.begin(115200); preferencias.begin("peganafrota",false);
+  travaDisco=xSemaphoreCreateMutex(); travaAjustes=xSemaphoreCreateMutex();
+  if(!travaDisco || !travaAjustes) { Serial.println("ERRO: memoria insuficiente."); while(true) delay(1000); }
   configurada=preferencias.getBool("configurada",false);
   configurarDisco();
   ssid=preferencias.getString("ssid",""); senha=preferencias.getString("senha","");
   endpoint=preferencias.getString("endpoint",""); chave=preferencias.getString("chave",""); perfil=preferencias.getString("perfil","");
   espelhar=preferencias.getBool("espelhar",false); inverter=preferencias.getBool("inverter",false);
-  if(!configurada) { Serial.println("PegaNaFrota: identifique o modelo e envie CONFIG {json} pelo USB. Nenhuma captura sera feita sem pareamento."); return; }
+  if(!configurada) { Serial.println("PegaNaFrota: envie CONFIG {json} por USB. Nenhuma captura sem pareamento."); return; }
   cameraPronta=iniciarCamera(); WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true); WiFi.begin(ssid.c_str(),senha.c_str());
   configTime(0,0,"pool.ntp.org","time.google.com");
+  if(xTaskCreatePinnedToCore(tarefaRede,"pnf-rede",12288,nullptr,1,nullptr,0)!=pdPASS) { bloqueada=true; Serial.println("ERRO: memoria insuficiente para envio Wi-Fi. Reinicie a placa."); }
 }
 
 void loop() {
   comandosUsb();
   if(!configurada) { delay(10); return; }
-  if(WiFi.status()!=WL_CONNECTED && chegou(proximaConexao)) { WiFi.reconnect(); proximaConexao=millis()+15000; }
   if(!cameraPronta && chegou(proximaInicializacao)) { cameraPronta=iniciarCamera(); falhasCaptura=0; proximaInicializacao=millis()+30000; }
+  xSemaphoreTake(travaAjustes,portMAX_DELAY);
+  String pedido=pedidoFoto;
+  bool novaPrevia=pedido.length() && pedido!=ultimoPedido;
+  if(revisaoAplicada!=revisaoLinha) {
+    revisaoAplicada=revisaoLinha; linhaAplicada=posicaoLinha;
+    for(int i=0;i<4;i++) areaAplicada[i]=areaMovimento[i];
+    fundo.reiniciar(); rastreador.reiniciar(); limparFotoLinha();
+  }
+  xSemaphoreGive(travaAjustes);
   if(cameraPronta && relogioPronto() && !bloqueada && chegou(proximaFoto)) {
     camera_fb_t *foto=esp_camera_fb_get();
     if(foto) {
       falhasCaptura=0;
-      bool movimento=detectarMovimento(foto);
-      if(fotosRestantes==0 && movimento && chegou(fimRajada)) { passagem=uuidNovo(); fotosRestantes=3; }
-      if(fotosRestantes>0) {
-        if(!salvarCaptura(foto)) { filaComProblema=true; Serial.println("Fila local indisponivel/cheia: conferir STATUS."); }
-        else filaComProblema=false;
-        fotosRestantes--; if(fotosRestantes==0) fimRajada=millis()+1500;
+      if(novaPrevia) {
+        xSemaphoreTake(travaDisco,portMAX_DELAY);
+        bool salva=salvarCaptura(foto->buf,foto->len,time(nullptr),pedido,"preview","unknown",revisaoAplicada);
+        xSemaphoreGive(travaDisco);
+        if(salva) { xSemaphoreTake(travaAjustes,portMAX_DELAY); ultimoPedido=pedido; xSemaphoreGive(travaAjustes); }
+        filaComProblema=!salva;
       }
+      int sentido=revisaoAplicada>0?detectarCruzamento(foto):0;
+      if(sentido && fotoDaLinha && reconhecimentoPronto) {
+        String grupo=uuidNovo(), sentidoTexto=sentido==1?"left_to_right":"right_to_left";
+        xSemaphoreTake(travaDisco,portMAX_DELAY);
+        bool primeira=salvarCaptura(fotoDaLinha,tamanhoFotoLinha,horarioFotoLinha,grupo,"crossing",sentidoTexto,revisaoAplicada);
+        bool segunda=primeira && salvarCaptura(foto->buf,foto->len,time(nullptr),grupo,"crossing",sentidoTexto,revisaoAplicada);
+        xSemaphoreGive(travaDisco);
+        filaComProblema=!segunda;
+        Serial.println(segunda?"Cruzamento observado: duas fotos na fila.":"Fila cheia: passagem requer conferencia.");
+        limparFotoLinha();
+      }
+      if(sentido) limparFotoLinha();
       esp_camera_fb_return(foto);
-    } else if(++falhasCaptura>=3) { esp_camera_deinit(); cameraPronta=false; proximaInicializacao=millis()+30000; Serial.println("Falha de captura. Camera sera reinicializada."); }
-    proximaFoto=millis()+1000;
+    } else if(++falhasCaptura>=3) { esp_camera_deinit(); cameraPronta=false; proximaInicializacao=millis()+30000; }
+    proximaFoto=millis()+180;
   }
-  if(WiFi.status()==WL_CONNECTED && relogioPronto()) {
-    if(chegou(proximoSinal)) { int estado=postar(nullptr,0); if(estado==200) bloqueada=false; else if(estado==401 || estado==403) { bloqueada=true; fotosRestantes=0; } proximoSinal=millis()+30000; proximoEnvio=max(proximoEnvio,millis()+1000); }
-    if(chegou(proximoEnvio)) { enviarFila(); proximoEnvio=millis()+esperaEnvio; }
-  }
-  delay(10);
+  delay(5);
 }
