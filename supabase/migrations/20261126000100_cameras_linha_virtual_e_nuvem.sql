@@ -25,6 +25,7 @@ create table public.camera_vehicle_passages(
   direction public.movement_type not null,
   occurred_at timestamptz not null,
   confidence numeric check(confidence between 0 and 1),
+  reviewed boolean not null default false,
   reviewed_by uuid references public.profiles(id) on delete set null,
   reason text,
   created_at timestamptz not null default now(),
@@ -212,8 +213,8 @@ begin
   if not found or not camera.active or captura.capture_kind <> 'crossing' or p_direction is null then raise exception 'INVALID_CAPTURE'; end if;
   if not exists(select 1 from public.locations where id = camera.location_id and company_id = camera.company_id and active and archived_at is null) then raise exception 'LOCATION_INACTIVE'; end if;
   if not exists(select 1 from private.camera_credentials where camera_id = camera.id and revoked_at is null) then raise exception 'DEVICE_UNAUTHORIZED'; end if;
-  insert into public.camera_vehicle_passages(company_id,camera_id,passage_id,capture_id,vehicle_id,location_id,direction,occurred_at,confidence,reviewed_by,reason)
-  values(camera.company_id,camera.id,captura.passage_id,captura.id,veiculo.id,camera.location_id,p_direction,captura.captured_at,captura.confidence,p_reviewer,p_reason)
+  insert into public.camera_vehicle_passages(company_id,camera_id,passage_id,capture_id,vehicle_id,location_id,direction,occurred_at,confidence,reviewed_by,reason,reviewed)
+  values(camera.company_id,camera.id,captura.passage_id,captura.id,veiculo.id,camera.location_id,p_direction,captura.captured_at,captura.confidence,p_reviewer,p_reason,p_reviewer is not null)
   on conflict(camera_id,passage_id) do nothing returning id into identificador;
   if identificador is null then
     select id into identificador from public.camera_vehicle_passages where camera_id = camera.id and passage_id = captura.passage_id;
@@ -327,7 +328,7 @@ begin
   return base || jsonb_build_object('vehicles',frota,'hasCameras',exists(select 1 from public.cameras where company_id = empresa and active and settings->>'processor' = 'circuitdigest'),
     'cameraMovements',coalesce((select jsonb_agg(to_jsonb(historico)) from (
       select p.id,p.vehicle_id,v.plate,p.direction,p.occurred_at,c.name as camera_name,l.name as location_name,
-        (p.reviewed_by is not null) as reviewed
+        p.reviewed
       from public.camera_vehicle_passages p join public.vehicles v on v.id=p.vehicle_id
       join public.cameras c on c.id=p.camera_id left join public.locations l on l.id=p.location_id
       where p.company_id=empresa and (p_vehicle_id is null or p.vehicle_id=p_vehicle_id)

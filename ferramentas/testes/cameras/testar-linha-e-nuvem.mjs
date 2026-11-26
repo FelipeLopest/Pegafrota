@@ -146,9 +146,11 @@ try {
   const sentidoDesconhecido=await reserva('crossing','unknown'); conferir((await terminar(sentidoDesconhecido)).status,'review','Sentido desconhecido não alterna estado');
   const antiga=await reserva('crossing','left_to_right',1,randomUUID(),new Date(Date.now()-180000).toISOString());
   conferir((await terminar(antiga)).status,'review','Captura atrasada exige conferência');
+  conferir((await banco.query('select reviewed from public.camera_vehicle_passages where capture_id=$1',[semConfianca.id])).rows[0]?.reviewed ?? false,false,'Antes da revisão não existe indicação manual');
   await deveFalhar(()=>rpc('camera_line_review',[semConfianca.id,veiculo,'entry','Conferido na imagem'],outroUsuario),'Outra empresa não revisa');
   await deveFalhar(()=>rpc('camera_line_review',[semConfianca.id,veiculo,'entry','curto']),'Motivo obrigatório');
   conferir((await rpc('camera_line_review',[semConfianca.id,veiculo,'entry','Conferido na imagem e no local'])).status,'confirmed','Revisão explícita registra');
+  conferir((await banco.query('select reviewed from public.camera_vehicle_passages where capture_id=$1',[semConfianca.id])).rows[0].reviewed,true,'Conferência manual fica gravada de forma permanente');
   await deveFalhar(()=>rpc('camera_line_review',[semConfianca.id,veiculo,'exit','Tentando alterar registro concluído']),'Revisão não altera confirmação anterior');
   const conflito=randomUUID(); await terminar(await reserva('crossing','left_to_right',1,conflito),'ABC1D23');
   conferir((await terminar(await reserva('crossing','left_to_right',1,conflito),'DEF2G34')).status,'review','Placas conflitantes não geram consenso');

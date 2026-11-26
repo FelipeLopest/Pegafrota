@@ -77,7 +77,7 @@ A foto de teste é uma imagem parada com a linha sobreposta, não uma transmiss�
 ## Teste físico obrigatório antes de confiar na automação
 
 - Fixe a câmera: veículo deve se deslocar visivelmente na horizontal, cruzar a linha e manter a placa legível durante a passagem. Uma câmera que só vê a lateral do carro não consegue ler a placa. Veículos vindo diretamente em direção à lente podem não cruzar a linha horizontalmente.
-- Comece com pista vazia durante alguns segundos. Use um veículo por vez, em baixa velocidade, com iluminação estável. Câmera não deve se mover. Sem flash automático, gravação de vídeo ou sensor de passagem neste firmware.
+- Comece com pista vazia por cerca de 10 a 15 segundos para formar a referência da imagem. Use um veículo por vez, em baixa velocidade, com iluminação estável. Câmera não deve se mover. Sem flash automático, gravação de vídeo ou sensor de passagem neste firmware.
 - Faça três entradas e três saídas de um veículo cadastrado. Confira cada horário, placa e sentido no aplicativo. Se inverter a imagem ou trocar de posição, refaça a calibração.
 - Pare antes da linha e recue: não deve produzir passagem completa. Pare sobre a linha e oscile: não deve alternar entradas e saídas.
 - Experimente duas pessoas/objetos na área, faróis, sombra e interrupção do Wi-Fi. Confira eventuais falhas/revisões e duplicidades antes de usar em operação.

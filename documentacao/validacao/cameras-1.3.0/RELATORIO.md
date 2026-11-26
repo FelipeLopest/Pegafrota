@@ -17,7 +17,7 @@ Data desta rodada: 25/11/2026. Base: versão 1.2.7, mantendo o visual e as alter
 - 302 testes dos aplicativos e pacotes, contratos do cliente/banco e configuração: aprovados.
 - 55 verificações de administração de usuários na Edge Function: aprovadas.
 - 44 verificações do caminho legado de câmeras no PostgreSQL: aprovadas.
-- 53 verificações do novo caminho linha/nuvem no PostgreSQL: aprovadas, incluindo sentidos, inversão, calibração, replay, revisão/descarte, cota, lease, relógio, isolamento e acesso privado.
+- 55 verificações do novo caminho linha/nuvem no PostgreSQL: aprovadas, incluindo sentidos, inversão, calibração, replay, revisão/descarte, cota, lease, relógio, isolamento e acesso privado.
 - 7 testes HTTP de recepção de câmera e 18 do OCR/novo protocolo: aprovados. O serviço externo foi simulado; a chave real não foi consumida nesses testes.
 - 31 cenários de operação da frota, além das suítes de auditoria, cadastro de empresas e exclusões administrativas: aprovados com as 67 migrations em PostgreSQL descartável.
 - 5 testes Python do leitor legado: aprovados. Ele não é necessário no novo fluxo.
@@ -37,3 +37,5 @@ Não houve homologação física, teste de câmera/USB/driver, medição de velo
 A chave CircuitDigest fornecida no chat não foi inserida em arquivos ou enviada para o provedor nesta rodada. O segredo no Supabase, as migrations/funções em produção, o agendamento de retenção, a publicação da main/Vercel e a instalação do aplicativo precisam de configuração/publicação separadas. Preparar o código não atualiza a produção.
 
 O reconhecimento gratuito anunciado pelo provedor é limitado; duas fotos por passagem reduzem a capacidade mensal. Consulte a cota real da conta e o guia antes de dimensionar o uso. O rastreador leve de movimento não identifica vários veículos, não controla cancela e não garante captura de todas as passagens.
+
+O commit de implementação foi criado localmente. O envio da branch de teste foi tentado, mas falhou na autenticação: o Git tentou iniciar o gerenciador de credenciais via `sh`, bloqueado pelo Windows, e a chamada direta ao gerenciador também não disponibilizou credenciais. Nenhum workflow remoto foi executado nesta sessão. Portanto os testes C++ e os binários de firmware permanecem pendentes de execução no GitHub. O guia de atualização fornece o push da branch de teste antes da publicação da main.

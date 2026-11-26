@@ -4,13 +4,13 @@ Esta versão inclui os ajustes anteriores e volta com câmeras opcionais, linha 
 
 ## Código e GitHub
 
-Na pasta de trabalho desta entrega, a branch é `cameras-1.3.0`. Depois de conferir a versão:
+Na pasta de trabalho desta entrega, a branch é `cameras-1.3.0`. Para enviar a branch de teste e permitir a compilação do firmware pelo Actions:
 
 ```powershell
-git -C 'C:\Users\Lopes\Documents\Codex\2026-11-07\x20-an-x20\work\publicar-1.2.0-git' push origin cameras-1.3.0:main
+git -C 'C:\Users\Lopes\Documents\Codex\2026-11-07\x20-an-x20\work\publicar-1.2.0-git' push -u origin cameras-1.3.0
 ```
 
-O comando não força atualização: se o Git recusar porque a `main` tem outras alterações, não acrescente `--force`. É necessário trazer e conferir essas alterações antes. Não é preciso publicar uma versão intermediária: 1.3.0 inclui as anteriores deste trabalho.
+Esse envio publica somente a branch de teste. O push desta sessão não concluiu porque o gerenciador de credenciais do Git não estava disponível; execute no seu PowerShell normal, autenticado no GitHub. Não é preciso publicar uma versão intermediária: 1.3.0 inclui as anteriores deste trabalho.
 
 Ao extrair o ZIP em outra pasta, ele contém o código completo e não contém a pasta `.git`. Use sua cópia Git existente ou clone o repositório; não copie uma `.git` de outro projeto.
 
@@ -34,6 +34,16 @@ Configure `CIRCUITDIGEST_API_KEY` e `CIRCUITDIGEST_MONTHLY_LIMIT=80` nos Secrets
 Se você ainda não publicou as versões anteriores das funções administrativas, execute também `npm.cmd run deploy:functions`. Esta entrega só modifica `camera-intake` e `camera-maintenance`.
 
 Confira o agendamento de limpeza privada em `ferramentas/administracao/agendar-limpeza-cameras.sql`, conforme o guia de câmeras. O agendamento também retoma processamentos pendentes. Evite criar cron duplicado.
+
+## Publicar a versão conferida na main
+
+Depois de atualizar o Supabase e conferir a compilação/testes do firmware:
+
+```powershell
+git -C 'C:\Users\Lopes\Documents\Codex\2026-11-07\x20-an-x20\work\publicar-1.2.0-git' push origin cameras-1.3.0:main
+```
+
+Esse comando não força alterações. Se a main tiver mudanças mais novas, não acrescente `--force`; traga e confira essas mudanças primeiro.
 
 ## Aplicativo Windows e painel
 
