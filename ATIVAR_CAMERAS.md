@@ -1,12 +1,28 @@
-# Câmeras com linha virtual — versão 1.3.0
+# Câmeras com linha virtual — versão 1.3.1
 
 O firmware suporta ESP32-CAM AI Thinker com base USB MB e os perfis S3-EYE/XIAO S3 Sense. A base MB sozinha não identifica todos os possíveis módulos: o código enviado anteriormente usava os pinos AI Thinker. Confirme a identificação no módulo do seu amigo antes de gravar.
+
+## Quadro ao vivo no mesmo Wi-Fi (novo na 1.3.1)
+
+1. Atualize o aplicativo Windows e grave o firmware 1.3.1 na câmera. Pareie novamente para incluir `previewKey` no comando CONFIG.
+2. Ao gerar o pareamento no aplicativo, uma chave própria de visualização é criada e guardada neste computador. Ela é diferente da chave da câmera no Supabase e da chave CircuitDigest. Havendo criptografia disponível, o Windows a protege no arquivo `cameras-locais.enc` do usuário do aplicativo; caso contrário, fica apenas na memória até fechar.
+3. No Monitor Serial da placa, envie `STATUS`: a câmera mostra o IP local. Depois de obtido o IP, o USB não é necessário para assistir, mas a câmera precisa continuar alimentada.
+4. Em Câmeras → **Câmera ao vivo**, selecione a câmera, informe o IP (por exemplo `192.168.1.50`) e clique **Ver ao vivo**.
+5. O quadro mostra imagens JPEG em sequência, com alvo de aproximadamente 1 a 2 imagens por segundo; a taxa real depende da placa e do Wi-Fi. A linha amarela e a área tracejada aparecem quando a revisão aplicada pela câmera corresponde à configuração do aplicativo. Durante alteração, a linha fica oculta até a sincronização.
+6. Ao perder comunicação, a imagem fica atenuada e marcada como parada; o aplicativo tenta reconectar. **Parar imagem**, mudar de aba, sair da conta ou ocultar a janela interrompe a visualização. Não há gravação de vídeo nesta versão.
+7. Em outro computador, abra **Conectar outro computador / informar chave local**, informe o IP e somente o valor `previewKey` do pareamento. Não coloque a chave CircuitDigest nesse campo.
+
+A imagem trafega diretamente no Wi-Fi e não consome chamadas CircuitDigest nem armazenamento de imagens do Supabase. O acesso do usuário à empresa/câmera ainda é confirmado no Supabase, inclusive periodicamente durante a visualização. É necessário internet para essa autenticação; a câmera também precisa de internet para reconhecer placas.
+
+O endereço aceito é um IPv4 privado literal das faixas 10.*, 172.16–31.* ou 192.168.*, sem porta, domínio ou caminho adicional. A porta da câmera é 80 e o único recurso de visualização é `/pnf/preview`, protegido por chave local. O vídeo local usa HTTP autenticado na rede confiável; não é uma transmissão criptografada de ponta a ponta. Não encaminhe essa porta para a internet. A interface não recebe acesso a USB, câmera do computador, comandos ou navegação de rede livre.
+
+Estar no mesmo SSID não basta se o roteador isolar dispositivos: redes de convidados e isolamento de clientes podem impedir comunicação. Confira a rede e reserve o IP da câmera no roteador para evitar alterações de endereço. Se o firmware antigo estiver gravado, esse quadro ainda não funcionará. Não é um serviço para assistir de outra casa/rede.
 
 ## O que acontece
 
 1. A ESP32 acompanha uma região da imagem, com uma linha vertical configurável.
 2. Um objeto precisa aparecer de um lado, atravessar a faixa da linha e se estabilizar do outro lado. Oscilar sobre a linha não basta. Iluminação global, objetos simultâneos e saltos grandes reiniciam o acompanhamento.
-3. No cruzamento completo, duas fotos diferentes são enviadas ao Supabase por HTTPS. A primeira é próxima da linha; a segunda confirma a chegada ao outro lado.
+3. A placa guarda duas imagens diferentes próximas da linha, quando disponíveis. O envio por HTTPS só ocorre ao confirmar o cruzamento completo e seu sentido; se houver apenas uma imagem na faixa, usa a imagem de confirmação como segunda foto.
 4. `camera-intake` identifica a câmera pela chave própria, guarda as imagens em área privada e chama o CircuitDigest no servidor.
 5. Duas leituras concordantes, com placa brasileira válida, veículo cadastrado, confiança suficiente, sentido definido e configuração atual registram uma passagem. Casos incertos aparecem para revisão.
 6. Na aba Pátio, a última passagem observada aparece separada da situação da viagem. A câmera não identifica motorista, destino nem quilometragem: não inicia nem encerra viagens sozinha.
@@ -15,7 +31,7 @@ O aplicativo pode estar fechado durante o reconhecimento. A ESP32 e o Supabase p
 
 ## Primeiro: preparar o Supabase
 
-Atualize o código para 1.3.0. Na raiz do projeto, depois de entrar na sua conta Supabase:
+Atualize o código para 1.3.1. Na raiz do projeto, depois de entrar na sua conta Supabase:
 
 ```powershell
 npx.cmd --yes supabase@2.113.0 login
@@ -41,7 +57,7 @@ O segredo do CircuitDigest pertence à sua conta do provedor; a chave `pnfc_...`
 
 ## Depois: atualizar o aplicativo Windows
 
-Gere o instalador da versão 1.3.0 no workflow **Gerar instalador Windows**, escolhendo a branch que contém esta versão. Instale o novo `.exe`. O projeto-fonte em ZIP não atualiza automaticamente um programa já instalado.
+Gere o instalador da versão 1.3.1 no workflow **Gerar instalador Windows**, escolhendo a branch que contém esta versão. Instale o novo `.exe`. O projeto-fonte em ZIP não atualiza automaticamente um programa já instalado.
 
 Entre no programa com administrador da empresa ou gerente com acesso às câmeras. A aba **Câmeras** volta ao menu. Cadastre os veículos com placas corretas e um local de instalação em **Locais e pátios**.
 
@@ -49,7 +65,7 @@ Entre no programa com administrador da empresa ou gerente com acesso às câmera
 
 Não é suficiente ligar a placa com o código antigo: ele envia fotos ao CircuitDigest, mas não informa passagens ao PegaNaFrota.
 
-Pelo GitHub Actions, use **Verificar e gerar firmware das câmeras**. Para a placa clássica com base MB, escolha o artefato **Firmware-ESP32-CAM-AI-Thinker-MB-1.3.0**. O artefato S3 é para outro processador. Só use binários de uma execução concluída com sucesso.
+Pelo GitHub Actions, use **Verificar e gerar firmware das câmeras**. Para a placa clássica com base MB, escolha o artefato **Firmware-ESP32-CAM-AI-Thinker-MB-1.3.1**. O artefato S3 é para outro processador. Só use binários de uma execução concluída com sucesso.
 
 Também é possível compilar e gravar com Arduino IDE:
 
@@ -72,7 +88,7 @@ A gravação depende da placa/driver/cabo corretos. Não existe confirmação de
 7. Ajuste a linha e a área observada, se necessário. A linha precisa ficar dentro da área com espaço dos dois lados. Salvar alterações na linha, no lado de entrada, no local ou na área desliga o registro automático e exige nova foto de teste.
 8. Com a foto atual conferida, abra **Editar** e marque o registro automático. Essa ativação exige foto da revisão atual recebida nos últimos 15 minutos.
 
-A foto de teste é uma imagem parada com a linha sobreposta, não uma transmissão de vídeo. `CAPTURAR` no Monitor Serial também pede somente uma foto de teste. `STATUS` informa os estados sem imprimir credenciais. `FORMATAR_FILA` apaga capturas locais pendentes e só deve ser usado conscientemente.
+A foto de teste continua sendo uma imagem parada enviada ao servidor. O quadro Câmera ao vivo é separado e funciona somente na mesma rede local. Mesmo usando o quadro ao vivo, solicite uma foto de teste atual antes de ativar o registro automático. `CAPTURAR` no Monitor Serial também pede somente uma foto de teste. `STATUS` informa os estados sem imprimir credenciais. `FORMATAR_FILA` apaga capturas locais pendentes e só deve ser usado conscientemente.
 
 ## Teste físico obrigatório antes de confiar na automação
 
@@ -107,6 +123,7 @@ Imagens são privadas e duram até 24 horas com manutenção ativa; metadados de
 | Conferência da leitura | `aplicativos/programa-empresa/formularios/formulario-revisar-leitura.mjs` |
 | Recepção autenticada e OCR | `supabase/functions/camera-intake/` |
 | Regras, consenso, cota, histórico e isolamento | `supabase/migrations/20261126000100_cameras_linha_virtual_e_nuvem.sql` |
+| Visualização local autenticada | `componentes/visualizar-camera.mjs`, `sistema/visualizar-camera-local.cjs` e `dispositivos/esp32-s3/peganafrota-camera/visualizacao_local.h` |
 | Movimento/linha no dispositivo | `dispositivos/esp32-s3/peganafrota-camera/linha_virtual.h` |
 | Câmera, Wi-Fi, fila e TLS | `dispositivos/esp32-s3/peganafrota-camera/peganafrota-camera.ino` |
 | Testes no PostgreSQL e C++ | `ferramentas/testes/cameras/` |

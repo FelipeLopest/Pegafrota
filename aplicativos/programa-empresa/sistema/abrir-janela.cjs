@@ -12,6 +12,7 @@ const {
 } = require('electron');
 const caminho = require('node:path');
 const arquivosSistema = require('node:fs');
+const { criarVisualizadorCamera } = require('./visualizar-camera-local.cjs');
 
 const ehDesenvolvimento = process.env.PNF_DEV === '1';
 
@@ -99,6 +100,7 @@ function carregarConfiguracao() {
 }
 
 const configuracao = carregarConfiguracao();
+const visualizadorCamera = criarVisualizadorCamera({ configuracao, pastaDados: aplicativo.getPath('userData'), armazenamentoSeguro });
 
 function origemBackend() {
   try {
@@ -181,6 +183,7 @@ function carregarSessao() {
 }
 
 function limparSessao() {
+  visualizadorCamera.parar(true);
   try {
     if (arquivosSistema.existsSync(ARQUIVO_SESSAO())) arquivosSistema.unlinkSync(ARQUIVO_SESSAO());
   } catch {
@@ -345,6 +348,14 @@ function fortalecerSessao() {
 }
 
 function registrarComunicacao() {
+  function chamadaCamera(evento, acao, dados) {
+    if (!janelaPrincipal || evento.sender !== janelaPrincipal.webContents || evento.senderFrame !== evento.sender.mainFrame) throw new Error('Origem de visualização inválida.');
+    return visualizadorCamera[acao](dados);
+  }
+  comunicacaoPrincipal.handle(CANAIS_COMUNICACAO.CAMERA_LOCAL_CONFIG, (evento, dados) => chamadaCamera(evento, 'configurar', dados));
+  comunicacaoPrincipal.handle(CANAIS_COMUNICACAO.CAMERA_LOCAL_STATUS, (evento, dados) => chamadaCamera(evento, 'consultar', dados));
+  comunicacaoPrincipal.handle(CANAIS_COMUNICACAO.CAMERA_LOCAL_FRAME, (evento, dados) => chamadaCamera(evento, 'quadro', dados));
+  comunicacaoPrincipal.handle(CANAIS_COMUNICACAO.CAMERA_LOCAL_STOP, (evento) => chamadaCamera(evento, 'parar'));
   comunicacaoPrincipal.handle(CANAIS_COMUNICACAO.GET_CONFIG, () => ({
     supabaseUrl: configuracao.supabaseUrl,
     anonKey: configuracao.anonKey,
@@ -455,6 +466,7 @@ function registrarComunicacao() {
   );
 
   comunicacaoPrincipal.handle(CANAIS_COMUNICACAO.SESSION_SAVE, (_eventoIgnorado, dadosEnvio) => {
+    visualizadorCamera.parar(true);
     if (!dadosEnvio || typeof dadosEnvio !== 'object') throw new Error('Sessão inválida.');
     const limpo = {
       access_token: String(dadosEnvio.access_token ?? ''),
@@ -498,6 +510,7 @@ aplicativo.whenReady().then(() => {
 });
 
 aplicativo.on('window-all-closed', () => {
+  visualizadorCamera.parar(true);
   if (process.platform !== 'darwin') aplicativo.quit();
 });
 

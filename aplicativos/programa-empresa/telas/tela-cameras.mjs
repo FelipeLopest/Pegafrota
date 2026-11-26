@@ -1,3 +1,4 @@
+import { criarVisualizacaoCamera } from '../componentes/visualizar-camera.mjs';
 import { abrirFormularioCamera } from '../formularios/formulario-camera.mjs';
 import { abrirFormularioPareamento } from '../formularios/formulario-parear-camera.mjs';
 import { abrirFormularioRevisao } from '../formularios/formulario-revisar-leitura.mjs';
@@ -34,6 +35,7 @@ export async function telaCameras({ outlet: conteudoTela, setTitle: definirTitul
   const urls = new Set();
   const mensagem = criarElemento('p', { role: 'status', 'aria-live': 'polite', text: 'Reconhecimento pela nuvem. Duas fotos por passagem; confira a cota da sua conta CircuitDigest.' });
   const painel = criarElemento('div');
+  const visualizacao = criarVisualizacaoCamera();
   const erros = criarElemento('p', { role: 'alert' });
   const acoes = criarElemento('div', { class: 'form-row' });
   acoes.append(botao({ label: 'Atualizar', onClick: () => atualizar() }));
@@ -49,6 +51,7 @@ export async function telaCameras({ outlet: conteudoTela, setTitle: definirTitul
     acoes,
     mensagem,
     erros,
+    visualizacao.elemento,
     painel,
   );
   async function executar(acao) {
@@ -104,6 +107,7 @@ export async function telaCameras({ outlet: conteudoTela, setTitle: definirTitul
       ]);
       if (encerrada || atual !== versao) return;
       erros.textContent = '';
+      visualizacao.atualizar(cameras);
       const lista = cameras.map((camera) => {
         const online = camera.last_seen_at && Date.now() - Date.parse(camera.last_seen_at) < 90000;
         const acoesCamera = criarElemento('div', { class: 'form-row' });
@@ -137,7 +141,7 @@ export async function telaCameras({ outlet: conteudoTela, setTitle: definirTitul
           criarElemento('p', {
             text: `${camera.active ? (online ? (camera.device_status === 'ready' ? 'Online' : camera.device_status === 'processor_not_configured' ? 'Online · configure a chave CircuitDigest no servidor' : 'Dispositivo conectado: ' + (camera.device_status || 'aguardando estado')) : 'Sem comunicação recente') : 'Desativada'} · ${camera.automatic_enabled ? 'Automação ligada' : 'Somente revisão'} · ${camera.settings?.line?.entryFrom === 'right' ? 'Entrada: direita → esquerda' : 'Entrada: esquerda → direita'}`,
           }),
-          camera.device_version && !camera.device_version.startsWith('pnf-camera-1.3.') ? criarElemento('p', { text: 'Firmware anterior: grave a versão com linha virtual antes de usar esta integração.' }) : null,
+          camera.device_version && !/^pnf-camera-1\.3\.[1-9]/.test(camera.device_version) ? criarElemento('p', { text: 'Firmware anterior: atualize para 1.3.1 para usar a imagem ao vivo.' }) : null,
           acoesCamera,
         ]);
       });
@@ -199,6 +203,7 @@ export async function telaCameras({ outlet: conteudoTela, setTitle: definirTitul
   temporizador = setInterval(atualizar, 10000);
   return () => {
     encerrada = true;
+    visualizacao.encerrar();
     clearInterval(temporizador);
     removeEventListener('pnf:captura-processada', aoProcessar);
     for (const url of urls) URL.revokeObjectURL(url);

@@ -1,4 +1,10 @@
-# Revisão atual — versão 1.3.0
+# Revisão atual — versão 1.3.1
+
+Quadro ao vivo no mesmo Wi-Fi, via JPEG autenticado no firmware e ponte limitada no Electron, sem consumir reconhecimento CircuitDigest. A linha sobreposta só aparece quando a revisão da câmera corresponde ao aplicativo. As imagens próximas da linha são retidas e só são enviadas para reconhecimento ao confirmar o sentido.
+
+Veja [ativação e limites](ATIVAR_CAMERAS.md), [atualização e diagnóstico Windows](ATUALIZAR_PEGANAFROTA_1_3_1.md) e [validação desta rodada](documentacao/validacao/cameras-1.3.1/RELATORIO.md). Compilação/homologação física continuam pendentes: o compilador local voltou a falhar com Illegal System DLL Relocation. Não foi diagnosticado bloqueio do Defender como causa.
+
+# Histórico — versão 1.3.0
 
 Câmeras opcionais voltaram ao programa da empresa com configuração de linha/sentido, pareamento AI Thinker/MB, foto de teste, revisão e descarte. O CircuitDigest é chamado no servidor com segredo privado. O firmware inclui estimativa de cruzamento local e fila persistente, com rede em tarefa separada. Passagens físicas não alteram viagens nem quilometragem.
 

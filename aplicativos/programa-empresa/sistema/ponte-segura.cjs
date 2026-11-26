@@ -10,6 +10,10 @@ const { contextBridge: ponteDeContexto, ipcRenderer: comunicacaoDaInterface } = 
  * segurança confere que eles continuam sincronizados com o processo principal.
  */
 const CANAIS = Object.freeze({
+  CAMERA_LOCAL_CONFIG: 'pnf:camera-local-config',
+  CAMERA_LOCAL_STATUS: 'pnf:camera-local-status',
+  CAMERA_LOCAL_FRAME: 'pnf:camera-local-frame',
+  CAMERA_LOCAL_STOP: 'pnf:camera-local-stop',
   GET_CONFIG: 'pnf:get-config',
   GET_APP_INFO: 'pnf:get-app-info',
   SET_THEME: 'pnf:set-theme',
@@ -25,6 +29,12 @@ const CANAIS = Object.freeze({
 });
 
 const servicos = Object.freeze({
+  cameraLocal: Object.freeze({
+    configurar: (dados) => comunicacaoDaInterface.invoke(CANAIS.CAMERA_LOCAL_CONFIG, dados),
+    consultar: (dados) => comunicacaoDaInterface.invoke(CANAIS.CAMERA_LOCAL_STATUS, dados),
+    quadro: (dados) => comunicacaoDaInterface.invoke(CANAIS.CAMERA_LOCAL_FRAME, dados),
+    parar: () => comunicacaoDaInterface.invoke(CANAIS.CAMERA_LOCAL_STOP),
+  }),
   getConfig: () => comunicacaoDaInterface.invoke(CANAIS.GET_CONFIG),
 
   getAppInfo: () => comunicacaoDaInterface.invoke(CANAIS.GET_APP_INFO),

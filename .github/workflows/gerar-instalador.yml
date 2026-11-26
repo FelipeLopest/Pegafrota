@@ -15,6 +15,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npm run testar
       - run: npm run test:evolucao:db
       - run: npm run test:auditoria:db
       - run: npm run test:provisionamento:db

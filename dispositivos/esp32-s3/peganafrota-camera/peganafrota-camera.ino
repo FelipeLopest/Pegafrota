@@ -1,5 +1,5 @@
 // ESP32-CAM AI Thinker (base MB) e perfis S3, Arduino-ESP32 3.3.4, ArduinoJson 7.4.2.
-// Pareamento uma vez por USB. Sem chave administrativa, sem HTTP inseguro ou OTA aberto.
+// Pareamento USB, TLS para Supabase e JPEG autenticado somente na rede local. Sem OTA aberto.
 #include <Arduino.h>
 #include <atomic>
 #include <WiFi.h>
@@ -15,12 +15,13 @@
 #include "esp_random.h"
 #include "perfis_camera.h"
 #include "linha_virtual.h"
+#include "visualizacao_local.h"
 #include "freertos/semphr.h"
 #if !CONFIG_IDF_TARGET_ESP32S3 && !CONFIG_IDF_TARGET_ESP32
 #error "Selecione ESP32-CAM AI Thinker ou ESP32-S3."
 #endif
 
-const char *VERSAO = "pnf-camera-1.3.0";
+const char *VERSAO = "pnf-camera-1.3.1";
 const size_t LIMITE_JPEG = 307200;
 Preferences preferencias;
 String ssid, senha, endpoint, chave, perfil, entradaSerial;
@@ -35,7 +36,8 @@ std::atomic<bool> filaComProblema{false}, reconhecimentoPronto{false};
 float areaMovimento[4]={0,0,1,1}, posicaoLinha=.5;
 int revisaoLinha=0, revisaoAplicada=-1;
 String pedidoFoto, ultimoPedido;
-uint8_t *fotoDaLinha=nullptr;
+uint8_t *fotoDaLinha=nullptr, *fotoSeguinteLinha=nullptr;
+size_t tamanhoFotoSeguinte=0; time_t horarioFotoSeguinte=0; uint32_t instantePrimeiraFoto=0;
 size_t tamanhoFotoLinha=0;
 time_t horarioFotoLinha=0;
 float areaAplicada[4]={0,0,1,1};
@@ -110,6 +112,9 @@ void aplicarPareamento(const String &texto) {
   String novoSsid=dados["wifiSsid"]|"";
   String novaSenha=dados["wifiPassword"]|"";
   String novoPerfil=dados["boardProfile"]|"";
+  String novaChaveLocal=dados["previewKey"]|"";
+  if(novaChaveLocal.length() && novaChaveLocal.length()!=64) { Serial.println("ERRO: chave local deve ter 64 caracteres hexadecimais."); return; }
+  for(size_t i=0;i<novaChaveLocal.length();i++) if(!isHexadecimalDigit(novaChaveLocal[i])) { Serial.println("ERRO: chave local invalida."); return; }
   camera_config_t teste={};
   if(!endpointValido(novoEndpoint) || novaChave.length()!=69 || !novaChave.startsWith("pnfc_") || novoSsid.length()<1 || novoSsid.length()>32 || novaSenha.length()>63 || !aplicarPerfil(novoPerfil,teste)) {
     Serial.println("ERRO: confira endpoint, chave, Wi-Fi e modelo exato da placa. Perfis: ai-thinker-esp32-cam, esp32s3-eye ou xiao-esp32s3-sense."); return;
@@ -126,6 +131,7 @@ void aplicarPareamento(const String &texto) {
   preferencias.putString("ssid",novoSsid); preferencias.putString("senha",novaSenha);
   preferencias.putString("endpoint",novoEndpoint); preferencias.putString("chave",novaChave);
   preferencias.putString("perfil",novoPerfil);
+  preferencias.putString("localKey",novaChaveLocal);
   preferencias.putBool("espelhar",dados["horizontalMirror"]|false);
   preferencias.putBool("inverter",dados["verticalFlip"]|false);
   preferencias.putBool("configurada",true);
@@ -140,7 +146,7 @@ void comandosUsb() {
     if(letra=='\n') {
       if(entradaSerial.startsWith("CONFIG ")) aplicarPareamento(entradaSerial.substring(7));
       else if(entradaSerial=="CAPTURAR" && cameraPronta) { xSemaphoreTake(travaAjustes,portMAX_DELAY); pedidoFoto=uuidNovo(); xSemaphoreGive(travaAjustes); Serial.println("Foto de teste solicitada; nao registra passagem."); }
-      else if(entradaSerial=="STATUS") Serial.printf("WiFi=%s camera=%s fila=%s bloqueada=%s\n",WiFi.status()==WL_CONNECTED?"conectada":"offline",cameraPronta?"pronta":"erro",discoPronto?"disponivel":"erro",bloqueada?"sim":"nao");
+      else if(entradaSerial=="STATUS") { Serial.printf("WiFi=%s camera=%s fila=%s bloqueada=%s\n",WiFi.status()==WL_CONNECTED?"conectada":"offline",cameraPronta?"pronta":"erro",discoPronto?"disponivel":"erro",bloqueada?"sim":"nao"); Serial.print("IP para imagem ao vivo: "); Serial.println(WiFi.localIP()); }
       else if(entradaSerial=="FORMATAR_FILA") { xSemaphoreTake(travaDisco,portMAX_DELAY); LittleFS.end(); LittleFS.format(); discoPronto=LittleFS.begin(false); if(discoPronto) LittleFS.mkdir("/fila"); xSemaphoreGive(travaDisco); Serial.println("Fila local apagada por comando explicito."); }
       else Serial.println("Comandos: CONFIG {json}, STATUS, CAPTURAR, FORMATAR_FILA (apaga capturas pendentes).");
       entradaSerial="";
@@ -151,14 +157,15 @@ void comandosUsb() {
 
 void limparFotoLinha() {
   if(fotoDaLinha) free(fotoDaLinha);
+  if(fotoSeguinteLinha) free(fotoSeguinteLinha); fotoSeguinteLinha=nullptr; tamanhoFotoSeguinte=0;
   fotoDaLinha=nullptr; tamanhoFotoLinha=0;
 }
 
 int detectarCruzamento(camera_fb_t *foto) {
   size_t tamanho=static_cast<size_t>(foto->width)*foto->height*3;
   uint8_t *rgb=static_cast<uint8_t*>(ps_malloc(tamanho));
-  if(!rgb) { rastreador.reiniciar(); return 0; }
-  if(!fmt2rgb888(foto->buf,foto->len,PIXFORMAT_JPEG,rgb)) { free(rgb); rastreador.reiniciar(); return 0; }
+  if(!rgb) { rastreador.reiniciar(); limparFotoLinha(); return 0; }
+  if(!fmt2rgb888(foto->buf,foto->len,PIXFORMAT_JPEG,rgb)) { free(rgb); rastreador.reiniciar(); limparFotoLinha(); return 0; }
   uint8_t cinza[768];
   for(int y=0;y<24;y++) for(int x=0;x<32;x++) {
     size_t px=(areaAplicada[0]+(x+.5f)*(areaAplicada[2]-areaAplicada[0])/32)*foto->width;
@@ -173,7 +180,11 @@ int detectarCruzamento(camera_fb_t *foto) {
   int resultado=rastreador.atualizar(centro,valido,ambiguo,millis(),linhaLocal);
   if(rastreador.fotografar && !fotoDaLinha && foto->len<=LIMITE_JPEG) {
     fotoDaLinha=static_cast<uint8_t*>(ps_malloc(foto->len));
-    if(fotoDaLinha) { memcpy(fotoDaLinha,foto->buf,foto->len); tamanhoFotoLinha=foto->len; horarioFotoLinha=time(nullptr); }
+    if(fotoDaLinha) { memcpy(fotoDaLinha,foto->buf,foto->len); tamanhoFotoLinha=foto->len; horarioFotoLinha=time(nullptr); instantePrimeiraFoto=millis(); }
+  }
+  if(rastreador.fotografar && fotoDaLinha && millis()-instantePrimeiraFoto>120 && foto->len<=LIMITE_JPEG) {
+    uint8_t *nova=static_cast<uint8_t*>(ps_malloc(foto->len));
+    if(nova) { memcpy(nova,foto->buf,foto->len); if(fotoSeguinteLinha) free(fotoSeguinteLinha); fotoSeguinteLinha=nova; tamanhoFotoSeguinte=foto->len; horarioFotoSeguinte=time(nullptr); }
   }
   if(fotoDaLinha && (ambiguo || time(nullptr)-horarioFotoLinha>5)) limparFotoLinha();
   return resultado;
@@ -320,6 +331,8 @@ void setup() {
   if(!configurada) { Serial.println("PegaNaFrota: envie CONFIG {json} por USB. Nenhuma captura sem pareamento."); return; }
   cameraPronta=iniciarCamera(); WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true); WiFi.begin(ssid.c_str(),senha.c_str());
   configTime(0,0,"pool.ntp.org","time.google.com");
+  bool imagemLocal=VisualizacaoLocal::iniciar(preferencias.getString("localKey",""));
+  Serial.println(imagemLocal?"Imagem local pronta. Use STATUS para consultar o IP.":"Sem imagem local. Pareie pelo aplicativo 1.3.1 para configurar previewKey.");
   if(xTaskCreatePinnedToCore(tarefaRede,"pnf-rede",12288,nullptr,1,nullptr,0)!=pdPASS) { bloqueada=true; Serial.println("ERRO: memoria insuficiente para envio Wi-Fi. Reinicie a placa."); }
 }
 
@@ -336,7 +349,7 @@ void loop() {
     fundo.reiniciar(); rastreador.reiniciar(); limparFotoLinha();
   }
   xSemaphoreGive(travaAjustes);
-  if(cameraPronta && relogioPronto() && !bloqueada && chegou(proximaFoto)) {
+  if(cameraPronta && chegou(proximaFoto)) {
     camera_fb_t *foto=esp_camera_fb_get();
     if(foto) {
       falhasCaptura=0;
@@ -347,12 +360,15 @@ void loop() {
         if(salva) { xSemaphoreTake(travaAjustes,portMAX_DELAY); ultimoPedido=pedido; xSemaphoreGive(travaAjustes); }
         filaComProblema=!salva;
       }
-      int sentido=revisaoAplicada>0?detectarCruzamento(foto):0;
+      VisualizacaoLocal::atualizar(foto,revisaoAplicada);
+      bool podeRastrear=revisaoAplicada>0 && relogioPronto() && !bloqueada && reconhecimentoPronto;
+      int sentido=podeRastrear?detectarCruzamento(foto):0;
+      if(!podeRastrear) { fundo.reiniciar(); rastreador.reiniciar(); limparFotoLinha(); }
       if(sentido && fotoDaLinha && reconhecimentoPronto) {
         String grupo=uuidNovo(), sentidoTexto=sentido==1?"left_to_right":"right_to_left";
         xSemaphoreTake(travaDisco,portMAX_DELAY);
         bool primeira=salvarCaptura(fotoDaLinha,tamanhoFotoLinha,horarioFotoLinha,grupo,"crossing",sentidoTexto,revisaoAplicada);
-        bool segunda=primeira && salvarCaptura(foto->buf,foto->len,time(nullptr),grupo,"crossing",sentidoTexto,revisaoAplicada);
+        bool segunda=primeira && salvarCaptura(fotoSeguinteLinha?fotoSeguinteLinha:foto->buf,fotoSeguinteLinha?tamanhoFotoSeguinte:foto->len,fotoSeguinteLinha?horarioFotoSeguinte:time(nullptr),grupo,"crossing",sentidoTexto,revisaoAplicada);
         xSemaphoreGive(travaDisco);
         filaComProblema=!segunda;
         Serial.println(segunda?"Cruzamento observado: duas fotos na fila.":"Fila cheia: passagem requer conferencia.");

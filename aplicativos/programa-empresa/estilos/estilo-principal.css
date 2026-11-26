@@ -5,3 +5,5 @@
 @import './estilo-login.css';
 @import './estilo-ajustes-visuais.css';
 @import './estilo-importacao.css';
+
+@import url('./estilo-cameras.css');

@@ -1,0 +1,51 @@
+
+test:camera:db
+Câmeras: 44 verificações de banco aprovadas; todas as migrations aplicadas em PostgreSQL isolado.
+
+test:camera:line
+Linha e nuvem: 55 verificações aprovadas em PostgreSQL isolado.
+
+test:camera:edge
+✔ Intake autentica, deriva o caminho e conclui somente após upload (45.458ms)
+✔ Intake rejeita chave ausente, origem de navegador e corpo grande antes do banco (2.7141ms)
+✔ Intake rejeita JPEG inválido, MIME e identificadores arbitrários (2.1357ms)
+✔ Intake confirma reenvio sem sobrescrever imagem (0.6789ms)
+✔ Dimensões abusivas de JPEG são rejeitadas antes de gravar (0.7221ms)
+✔ Heartbeat não cria upload e exige corpo vazio (1.7768ms)
+✔ Intake preserva limites, revogação e indisponibilidade sem revelar segredos (3.996ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 238.1769
+
+test:camera:cloud
+✔ Resposta CircuitDigest: resposta simples (2.4147ms)
+✔ Resposta CircuitDigest: porcentagem (0.2701ms)
+✔ Resposta CircuitDigest: confiança ausente (1.052ms)
+✔ Resposta CircuitDigest: confiança inválida (0.1887ms)
+✔ Resposta CircuitDigest: placa curta da foto do usuário (0.145ms)
+✔ Resposta CircuitDigest: nenhuma placa (0.0877ms)
+✔ Resposta CircuitDigest: duas placas (0.1677ms)
+✔ Resposta CircuitDigest: mesma placa repetida (0.1132ms)
+✔ Provedor só recebe JPEG e chave pelo cabeçalho do servidor (35.4328ms)
+✔ Falha HTTP 401 não revela resposta privada (1.3153ms)
+✔ Falha HTTP 403 não revela resposta privada (2.3416ms)
+✔ Falha HTTP 429 não revela resposta privada (4.1692ms)
+✔ Falha HTTP 500 não revela resposta privada (0.7697ms)
+✔ Falha HTTP 400 não revela resposta privada (0.5931ms)
+✔ JSON inválido e resposta excessiva são limitados (1.879ms)
+✔ Sem chave não reivindica trabalho nem consome quota (0.3976ms)
+✔ Worker encerra lease com erro sanitizado e nunca repassa corpo do provedor (0.8024ms)
+✔ Upload com linha agenda OCR só após concluir imagem; prévia não agenda OCR (8.9132ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 322.0209

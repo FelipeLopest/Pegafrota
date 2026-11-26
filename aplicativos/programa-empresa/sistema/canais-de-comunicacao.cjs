@@ -1,6 +1,10 @@
 'use strict';
 
 module.exports = Object.freeze({
+  CAMERA_LOCAL_CONFIG: 'pnf:camera-local-config',
+  CAMERA_LOCAL_STATUS: 'pnf:camera-local-status',
+  CAMERA_LOCAL_FRAME: 'pnf:camera-local-frame',
+  CAMERA_LOCAL_STOP: 'pnf:camera-local-stop',
   GET_CONFIG: 'pnf:get-config',
   GET_APP_INFO: 'pnf:get-app-info',
   SET_THEME: 'pnf:set-theme',

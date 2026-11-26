@@ -2,11 +2,11 @@
 
 Sistema de frota com dois aplicativos separados: programa da empresa e painel web da administração.
 
-Versão atual: **1.3.0**. Câmeras opcionais voltaram ao desktop, com linha virtual no dispositivo e reconhecimento CircuitDigest no servidor. O Pátio mantém a situação pelas viagens e mostra a última passagem física separadamente. Empresa e Quilometragem continuam fora do menu. O sistema funciona sem câmera.
+Versão atual: **1.3.1**. O quadro ao vivo da câmera agora funciona no mesmo Wi-Fi, com chave local própria. Câmeras opcionais voltaram ao desktop, com linha virtual no dispositivo e reconhecimento CircuitDigest no servidor. O Pátio mantém a situação pelas viagens e mostra a última passagem física separadamente. Empresa e Quilometragem continuam fora do menu. O sistema funciona sem câmera.
 
 - [Fluxo de uso: cadastros, viagens e consulta do pátio](FLUXO_DE_USO.md)
-- [Como atualizar a versão 1.3.0](ATUALIZAR_PEGANAFROTA_1_3_0.md)
-- [Resultados e limites dos testes da versão 1.3.0](documentacao/validacao/cameras-1.3.0/RELATORIO.md)
+- [Como atualizar a versão 1.3.1](ATUALIZAR_PEGANAFROTA_1_3_1.md)
+- [Resultados e limites dos testes da versão 1.3.1](documentacao/validacao/cameras-1.3.1/RELATORIO.md)
 
 - [Aparência e ícone: revisão 1.1.1](documentacao/validacao/aparencia/RELATORIO_VISUAL.md)
 - [Ativar a câmera ESP32-CAM/MB, calibrar e conferir as passagens](ATIVAR_CAMERAS.md)

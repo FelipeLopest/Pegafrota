@@ -5,6 +5,7 @@ import {
   modal,
   notificacao,
 } from '../componentes/componentes-do-programa.mjs';
+import { sessao } from '../acesso/sessao-do-usuario.mjs';
 import { dadosCameras } from '../dados/dados-cameras.mjs';
 import { carregarConfiguracao } from '../sistema/carregar-configuracao-da-interface.mjs';
 
@@ -46,8 +47,11 @@ export async function abrirFormularioPareamento(camera, { executar }) {
             );
           const retorno = await dadosCameras.chave(camera.id);
           const configuracao = await carregarConfiguracao();
+          const bytes = crypto.getRandomValues(new Uint8Array(32));
+          const chaveLocal = [...bytes].map((valor) => valor.toString(16).padStart(2, '0')).join('');
           segredo = {
-            schemaVersion: 1,
+            schemaVersion: 2,
+            previewKey: chaveLocal,
             endpoint: `${configuracao.supabaseUrl}/functions/v1/camera-intake`,
             deviceKey: retorno.deviceKey,
             boardProfile: perfil.value,
@@ -56,11 +60,15 @@ export async function abrirFormularioPareamento(camera, { executar }) {
           };
           resultado.replaceChildren(
             criarElemento('p', {
-              text: 'Chave exibida somente nesta operação. Use os valores no pareamento USB do firmware.',
+              text: 'Chave exibida somente nesta operação. Envie a linha CONFIG por USB ao firmware 1.3.1. previewKey protege somente a imagem no Wi-Fi e é diferente da chave CircuitDigest.',
             }),
             criarElemento('textarea', { class: 'textarea', readonly: true, rows: 7, value: '' }),
           );
           resultado.querySelector('textarea').value = 'CONFIG ' + JSON.stringify(segredo);
+          if (window.pnf.cameraLocal?.configurar) {
+            try { await window.pnf.cameraLocal.configurar({ cameraId: camera.id, accessToken: sessao.accessToken, localKey: chaveLocal }); }
+            catch { notificacao('Pareamento gerado. Se a chave local não ficar guardada, copie previewKey para o quadro ao vivo.'); }
+          }
           resultado.append(
             botao({
               label: 'Salvar configuração de pareamento',
