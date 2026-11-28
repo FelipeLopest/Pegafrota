@@ -1,4 +1,4 @@
-import { el as criarElemento, fmt as formatar, estadoVazio, cabecalhoPagina, cartao, navegar } from '../componentes/componentes-do-programa.mjs';
+import { el as criarElemento, fmt as formatar, estadoVazio, cabecalhoPagina, cartao, navegar, botao } from '../componentes/componentes-do-programa.mjs';
 import { dados } from '../dados/dados-do-programa.mjs';
 import { PERMISSAO } from '@peganafrota/contracts';
 import { tela, indicadorSimples, exploradorColecao, tabela } from '../componentes/listas-resumos-e-detalhes.mjs';
@@ -10,7 +10,7 @@ export function telaPatio({ outlet: conteudoTela, setTitle: definirTitulo }) {
   let encerrada = false;
   const recarregar = () => {
     if (encerrada) return;
-    return tela(conteudoTela, PERMISSAO.MOVEMENTS_READ, () => dados.yard(), (captura) => {
+    return tela(conteudoTela, PERMISSAO.MOVEMENTS_READ, async () => { const [captura, movimentos] = await Promise.all([dados.yard(), dados.movements.recent(60)]); return { ...captura, movimentosFisicos: movimentos }; }, (captura) => {
       const veiculos = captura?.vehicles || [];
       const placas = new Map(veiculos.map((veiculo) => [veiculo.id, veiculo.plate]));
       const recentes = captura?.movements || [];
@@ -49,6 +49,16 @@ export function telaPatio({ outlet: conteudoTela, setTitle: definirTitulo }) {
           indicadorSimples('Saídas hoje', captura?.exitsToday ?? 0),
         ]),
         cartao({ title: 'Situação dos veículos', children: [criarElemento('div', { class: 'patio-consulta' }, [presenca])] }),
+        cartao({ title: 'Entradas e saídas físicas', children: [
+          criarElemento('p', { text: 'Registros de passagem física, independentes da situação das viagens.' }),
+          botao({ label: 'Consultar entradas e saídas', onClick: () => navegar('/movimentacoes') }),
+          tabela(['Quando', 'Veículo', 'Movimento', 'Observação'], (captura.movimentosFisicos || []).slice(0, 10).map(m => criarElemento('tr', {}, [
+            criarElemento('td', { text: formatar.dateTime(m.occurred_at) }),
+            criarElemento('td', { text: formatar.plate(placas.get(m.vehicle_id)) }),
+            criarElemento('td', { text: m.movement_type === 'entry' ? 'Entrada' : 'Saída' }),
+            criarElemento('td', { text: m.notes || '—' }),
+          ]))),
+        ] }),
         ...(captura.hasCameras ? [criarElemento('details', { class: 'collapsible-section' }, [
           criarElemento('summary', { text: `Passagens recentes nas câmeras · ${passagens.length}` }),
           passagens.length ? tabela(['Quando', 'Veículo', 'Sentido', 'Câmera / local', 'Conferência'], passagens.map((passagem) => criarElemento('tr', {}, [

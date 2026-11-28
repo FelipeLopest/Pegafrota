@@ -1,6 +1,9 @@
 'use strict';
 
 module.exports = Object.freeze({
+  SERIAL_OPEN: 'pnf:serial-open',
+  SERIAL_READ: 'pnf:serial-read',
+  SERIAL_CLOSE: 'pnf:serial-close',
   CAMERA_LOCAL_CONFIG: 'pnf:camera-local-config',
   CAMERA_LOCAL_STATUS: 'pnf:camera-local-status',
   CAMERA_LOCAL_FRAME: 'pnf:camera-local-frame',

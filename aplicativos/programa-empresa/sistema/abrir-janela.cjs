@@ -265,7 +265,9 @@ function criarJanela() {
   janelaPrincipal.on('resize', agendarSalvamentoEstadoJanela);
   janelaPrincipal.on('move', agendarSalvamentoEstadoJanela);
   janelaPrincipal.on('close', salvarEstadoJanela);
+  janelaPrincipal.webContents.on('did-start-navigation', (_e, _url, intra, principal) => { if (principal && !intra) serialCamera.fechar().catch(() => {}); });
   janelaPrincipal.on('closed', () => {
+    serialCamera.fechar().catch(() => {});
     janelaPrincipal = null;
   });
 
@@ -317,11 +319,8 @@ function fortalecerSessao() {
     });
   });
 
-  sessao2.setPermissionRequestHandler((_conteudoJanela, _permissaoIgnorada, funcaoRetorno) =>
-    funcaoRetorno(false),
-  );
+  sessao2.setPermissionRequestHandler((_wc, _permissao, responder) => responder(false));
   sessao2.setPermissionCheckHandler(() => false);
-
   sessao2.setDevicePermissionHandler(() => false);
 
   const origem = origemBackend();
@@ -347,7 +346,16 @@ function fortalecerSessao() {
   });
 }
 
+const serialCamera = require('./serial-camera.cjs');
 function registrarComunicacao() {
+  function chamadaSerial(evento, acao) {
+    if (!janelaPrincipal || evento.sender !== janelaPrincipal.webContents || evento.senderFrame !== evento.sender.mainFrame || !evento.senderFrame.url.startsWith('file://')) throw new Error('Origem serial inválida.');
+    return serialCamera[acao]();
+  }
+  comunicacaoPrincipal.handle(CANAIS_COMUNICACAO.SERIAL_OPEN, evento => chamadaSerial(evento, 'abrir'));
+  comunicacaoPrincipal.handle(CANAIS_COMUNICACAO.SERIAL_READ, evento => chamadaSerial(evento, 'ler'));
+  comunicacaoPrincipal.handle(CANAIS_COMUNICACAO.SERIAL_CLOSE, evento => chamadaSerial(evento, 'fechar'));
+
   function chamadaCamera(evento, acao, dados) {
     if (!janelaPrincipal || evento.sender !== janelaPrincipal.webContents || evento.senderFrame !== evento.sender.mainFrame) throw new Error('Origem de visualização inválida.');
     return visualizadorCamera[acao](dados);

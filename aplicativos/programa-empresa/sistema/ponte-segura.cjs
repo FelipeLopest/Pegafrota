@@ -10,6 +10,9 @@ const { contextBridge: ponteDeContexto, ipcRenderer: comunicacaoDaInterface } = 
  * segurança confere que eles continuam sincronizados com o processo principal.
  */
 const CANAIS = Object.freeze({
+  SERIAL_OPEN: 'pnf:serial-open',
+  SERIAL_READ: 'pnf:serial-read',
+  SERIAL_CLOSE: 'pnf:serial-close',
   CAMERA_LOCAL_CONFIG: 'pnf:camera-local-config',
   CAMERA_LOCAL_STATUS: 'pnf:camera-local-status',
   CAMERA_LOCAL_FRAME: 'pnf:camera-local-frame',
@@ -29,6 +32,11 @@ const CANAIS = Object.freeze({
 });
 
 const servicos = Object.freeze({
+  serialCamera: Object.freeze({
+    abrir: () => comunicacaoDaInterface.invoke(CANAIS.SERIAL_OPEN),
+    ler: () => comunicacaoDaInterface.invoke(CANAIS.SERIAL_READ),
+    fechar: () => comunicacaoDaInterface.invoke(CANAIS.SERIAL_CLOSE),
+  }),
   cameraLocal: Object.freeze({
     configurar: (dados) => comunicacaoDaInterface.invoke(CANAIS.CAMERA_LOCAL_CONFIG, dados),
     consultar: (dados) => comunicacaoDaInterface.invoke(CANAIS.CAMERA_LOCAL_STATUS, dados),
